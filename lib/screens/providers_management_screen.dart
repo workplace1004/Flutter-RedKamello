@@ -1,8 +1,12 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import '../models/provider_model.dart';
 import '../utils/toast_helper.dart';
+import '../utils/image_upload_helper.dart';
 
 class ProvidersManagementScreen extends StatefulWidget {
   const ProvidersManagementScreen({super.key});
@@ -169,24 +173,31 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                             ),
                           ],
                         ),
-                        trailing: PopupMenuButton(
-                          itemBuilder: (context) => [
-                            PopupMenuItem(
-                              child: const Row(
+                        trailing: PopupMenuButton<String>(
+                          itemBuilder: (context) => <PopupMenuEntry<String>>[
+                            const PopupMenuItem<String>(
+                              value: 'view',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.visibility, size: 20),
+                                  SizedBox(width: 8),
+                                  Text('Ver'),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem<String>(
+                              value: 'edit',
+                              child: Row(
                                 children: [
                                   Icon(Icons.edit, size: 20),
                                   SizedBox(width: 8),
                                   Text('Editar'),
                                 ],
                               ),
-                              onTap: () {
-                                Future.delayed(
-                                  const Duration(milliseconds: 100),
-                                  () => _showEditProviderDialog(context, provider),
-                                );
-                              },
                             ),
-                            PopupMenuItem(
+                            const PopupMenuDivider(),
+                            PopupMenuItem<String>(
+                              value: 'store',
                               child: Row(
                                 children: [
                                   Icon(
@@ -201,11 +212,9 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                                       : 'Abrir Tienda'),
                                 ],
                               ),
-                              onTap: () {
-                                _toggleStoreOpenStatus(provider);
-                              },
                             ),
-                            PopupMenuItem(
+                            PopupMenuItem<String>(
+                              value: 'toggle',
                               child: Row(
                                 children: [
                                   Icon(
@@ -220,11 +229,41 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                                       : 'Activar'),
                                 ],
                               ),
-                              onTap: () {
-                                _toggleProviderStatus(provider);
-                              },
+                            ),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem<String>(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.delete, size: 20, color: Colors.red),
+                                  SizedBox(width: 8),
+                                  Text('Eliminar', style: TextStyle(color: Colors.red)),
+                                ],
+                              ),
                             ),
                           ],
+                          onSelected: (value) {
+                            switch (value) {
+                              case 'view':
+                                _showViewProviderDialog(context, provider);
+                                break;
+                              case 'edit':
+                                Future.delayed(
+                                  const Duration(milliseconds: 100),
+                                  () => _showEditProviderDialog(context, provider),
+                                );
+                                break;
+                              case 'store':
+                                _toggleStoreOpenStatus(provider);
+                                break;
+                              case 'toggle':
+                                _toggleProviderStatus(provider);
+                                break;
+                              case 'delete':
+                                _showDeleteProviderDialog(context, provider);
+                                break;
+                            }
+                          },
                         ),
                         isThreeLine: true,
                       ),
@@ -251,10 +290,11 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
     final addressController = TextEditingController();
     final cityController = TextEditingController();
     final zoneController = TextEditingController();
-    final imageUrlController = TextEditingController();
     final commissionRateController = TextEditingController();
+    XFile? selectedImage;
     bool isOpen = false;
     bool isActive = true;
+    bool isUploading = false;
 
     await showDialog(
       context: context,
@@ -352,22 +392,65 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  TextFormField(
-                    controller: imageUrlController,
-                    decoration: const InputDecoration(
-                      labelText: 'URL de Imagen',
-                      border: OutlineInputBorder(),
-                      helperText: 'Ejemplo: https://example.com/image.jpg',
+                  const Text(
+                    'Imagen del Proveedor',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
                     ),
-                    validator: (value) {
-                      if (value != null && value.isNotEmpty) {
-                        if (!_isValidUrl(value)) {
-                          return 'Ingrese una URL válida (debe comenzar con http:// o https://)';
+                  ),
+                  const SizedBox(height: 8),
+                  if (selectedImage != null)
+                    Container(
+                      height: 150,
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.file(
+                          File(selectedImage!.path),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final source = await ImageUploadHelper.showImageSourceDialog(context);
+                      if (source != null) {
+                        final image = await ImageUploadHelper.pickImage(source: source);
+                        if (image != null) {
+                          setDialogState(() {
+                            selectedImage = image;
+                          });
                         }
                       }
-                      return null;
                     },
+                    icon: const Icon(Icons.image),
+                    label: Text(selectedImage == null
+                        ? 'Seleccionar Imagen'
+                        : 'Cambiar Imagen'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      minimumSize: const Size(double.infinity, 48),
+                    ),
                   ),
+                  if (selectedImage != null)
+                    TextButton.icon(
+                      onPressed: () {
+                        setDialogState(() {
+                          selectedImage = null;
+                        });
+                      },
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      label: const Text(
+                        'Eliminar Imagen',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -405,55 +488,96 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
               child: const Text('Cancelar'),
             ),
             ElevatedButton(
-              onPressed: () async {
-                if (formKey.currentState!.validate()) {
-                  try {
-                    final providerData = {
-                      'name': nameController.text.trim(),
-                      'email': emailController.text.trim(),
-                      'phone': phoneController.text.trim().isEmpty
-                          ? null
-                          : phoneController.text.trim(),
-                      'address': addressController.text.trim().isEmpty
-                          ? null
-                          : addressController.text.trim(),
-                      'city': cityController.text.trim().isEmpty
-                          ? null
-                          : cityController.text.trim(),
-                      'deliveryZone': zoneController.text.trim().isEmpty
-                          ? null
-                          : zoneController.text.trim(),
-                      'imageUrl': imageUrlController.text.trim().isEmpty
-                          ? null
-                          : imageUrlController.text.trim(),
-                      'isOpen': isOpen,
-                      'isActive': isActive,
-                      'commissionRate': commissionRateController.text.trim().isEmpty
-                          ? null
-                          : double.parse(commissionRateController.text.trim()),
-                      'createdAt': FieldValue.serverTimestamp(),
-                      'updatedAt': FieldValue.serverTimestamp(),
-                    };
+              onPressed: isUploading
+                  ? null
+                  : () async {
+                      if (formKey.currentState!.validate()) {
+                        setDialogState(() {
+                          isUploading = true;
+                        });
 
-                    // Remove null values
-                    providerData.removeWhere((key, value) => value == null);
+                        try {
+                          String? imageUrl;
 
-                    await FirebaseFirestore.instance
-                        .collection('providers')
-                        .add(providerData);
+                          // Upload image if selected
+                          if (selectedImage != null) {
+                            final timestamp = DateTime.now().millisecondsSinceEpoch;
+                            final fileName = 'providers/${timestamp}_${selectedImage!.name}';
+                            imageUrl = await ImageUploadHelper.uploadImage(
+                              selectedImage!,
+                              fileName,
+                            );
 
-                    if (context.mounted) {
-                      Navigator.of(context).pop();
-                      ToastHelper.showSuccess('Proveedor agregado exitosamente');
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ToastHelper.showError('Error al agregar proveedor: $e');
-                    }
-                  }
-                }
-              },
-              child: const Text('Agregar'),
+                            if (imageUrl == null) {
+                              if (context.mounted) {
+                                setDialogState(() {
+                                  isUploading = false;
+                                });
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  ToastHelper.showError('Error al subir la imagen');
+                                });
+                              }
+                              return;
+                            }
+                          }
+
+                          final providerData = {
+                            'name': nameController.text.trim(),
+                            'email': emailController.text.trim(),
+                            'phone': phoneController.text.trim().isEmpty
+                                ? null
+                                : phoneController.text.trim(),
+                            'address': addressController.text.trim().isEmpty
+                                ? null
+                                : addressController.text.trim(),
+                            'city': cityController.text.trim().isEmpty
+                                ? null
+                                : cityController.text.trim(),
+                            'deliveryZone': zoneController.text.trim().isEmpty
+                                ? null
+                                : zoneController.text.trim(),
+                            'imageUrl': imageUrl,
+                            'isOpen': isOpen,
+                            'isActive': isActive,
+                            'commissionRate': commissionRateController.text.trim().isEmpty
+                                ? null
+                                : double.parse(commissionRateController.text.trim()),
+                            'createdAt': FieldValue.serverTimestamp(),
+                            'updatedAt': FieldValue.serverTimestamp(),
+                          };
+
+                          // Remove null values
+                          providerData.removeWhere((key, value) => value == null);
+
+                          await FirebaseFirestore.instance
+                              .collection('providers')
+                              .add(providerData);
+
+                          if (context.mounted) {
+                            Navigator.of(context).pop();
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              ToastHelper.showSuccess('Proveedor agregado exitosamente');
+                            });
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            setDialogState(() {
+                              isUploading = false;
+                            });
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              ToastHelper.showError('Error al agregar proveedor: $e');
+                            });
+                          }
+                        }
+                      }
+                    },
+              child: isUploading
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Agregar'),
             ),
           ],
         ),
@@ -469,7 +593,6 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
           cityController.dispose();
           zoneController.dispose();
           commissionRateController.dispose();
-          imageUrlController.dispose();
         } catch (e) {
           // Controllers may already be disposed, ignore
         }
@@ -486,11 +609,12 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
     final addressController = TextEditingController(text: provider.direccion ?? '');
     final cityController = TextEditingController(text: provider.ciudad ?? '');
     final zoneController = TextEditingController(text: provider.zonaEntrega ?? '');
-    final imageUrlController = TextEditingController(text: provider.urlImagen ?? '');
     final commissionRateController = TextEditingController(
         text: provider.tasaComision?.toString() ?? '');
+    XFile? selectedImage;
     bool isOpen = provider.estaAbierto;
     bool isActive = provider.estaActivo;
+    bool isUploading = false;
 
     await showDialog(
       context: context,
@@ -588,22 +712,89 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  TextFormField(
-                    controller: imageUrlController,
-                    decoration: const InputDecoration(
-                      labelText: 'URL de Imagen',
-                      border: OutlineInputBorder(),
-                      helperText: 'Ejemplo: https://example.com/image.jpg',
+                  const Text(
+                    'Imagen del Proveedor',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
                     ),
-                    validator: (value) {
-                      if (value != null && value.isNotEmpty) {
-                        if (!_isValidUrl(value)) {
-                          return 'Ingrese una URL válida (debe comenzar con http:// o https://)';
+                  ),
+                  const SizedBox(height: 8),
+                  if (provider.urlImagen != null &&
+                      provider.urlImagen!.isNotEmpty &&
+                      _isValidUrl(provider.urlImagen!) &&
+                      selectedImage == null)
+                    Container(
+                      height: 150,
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: CachedNetworkImage(
+                          imageUrl: provider.urlImagen!,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => const Center(
+                            child: CircularProgressIndicator(),
+                          ),
+                          errorWidget: (context, url, error) => const Icon(Icons.error),
+                        ),
+                      ),
+                    ),
+                  if (selectedImage != null)
+                    Container(
+                      height: 150,
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.file(
+                          File(selectedImage!.path),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final source = await ImageUploadHelper.showImageSourceDialog(context);
+                      if (source != null) {
+                        final image = await ImageUploadHelper.pickImage(source: source);
+                        if (image != null) {
+                          setDialogState(() {
+                            selectedImage = image;
+                          });
                         }
                       }
-                      return null;
                     },
+                    icon: const Icon(Icons.image),
+                    label: Text(selectedImage == null
+                        ? 'Seleccionar Imagen'
+                        : 'Cambiar Imagen'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      minimumSize: const Size(double.infinity, 48),
+                    ),
                   ),
+                  if (selectedImage != null)
+                    TextButton.icon(
+                      onPressed: () {
+                        setDialogState(() {
+                          selectedImage = null;
+                        });
+                      },
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      label: const Text(
+                        'Eliminar Imagen',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -641,60 +832,137 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
               child: const Text('Cancelar'),
             ),
             ElevatedButton(
-              onPressed: () async {
-                if (formKey.currentState!.validate()) {
-                  try {
-                    final updateData = {
-                      'name': nameController.text.trim(),
-                      'email': emailController.text.trim(),
-                      'phone': phoneController.text.trim().isEmpty
-                          ? null
-                          : phoneController.text.trim(),
-                      'address': addressController.text.trim().isEmpty
-                          ? null
-                          : addressController.text.trim(),
-                      'city': cityController.text.trim().isEmpty
-                          ? null
-                          : cityController.text.trim(),
-                      'deliveryZone': zoneController.text.trim().isEmpty
-                          ? null
-                          : zoneController.text.trim(),
-                      'imageUrl': imageUrlController.text.trim().isEmpty
-                          ? null
-                          : imageUrlController.text.trim(),
-                      'isOpen': isOpen,
-                      'isActive': isActive,
-                      'commissionRate': commissionRateController.text.trim().isEmpty
-                          ? null
-                          : double.parse(commissionRateController.text.trim()),
-                      'updatedAt': FieldValue.serverTimestamp(),
-                    };
+              onPressed: isUploading
+                  ? null
+                  : () async {
+                      if (formKey.currentState!.validate()) {
+                        setDialogState(() {
+                          isUploading = true;
+                        });
 
-                    // Remove null values
-                    updateData.removeWhere((key, value) => value == null);
+                        try {
+                          String? imageUrl = provider.urlImagen;
 
-                    await FirebaseFirestore.instance
-                        .collection('providers')
-                        .doc(provider.id)
-                        .update(updateData);
+                          // Upload new image if selected
+                          if (selectedImage != null) {
+                            final timestamp = DateTime.now().millisecondsSinceEpoch;
+                            final fileName = 'providers/${timestamp}_${selectedImage!.name}';
+                            imageUrl = await ImageUploadHelper.uploadImage(
+                              selectedImage!,
+                              fileName,
+                            );
 
-                    if (context.mounted) {
-                      Navigator.of(context).pop();
-                      ToastHelper.showSuccess('Proveedor actualizado exitosamente');
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ToastHelper.showError('Error al actualizar proveedor: $e');
-                    }
-                  }
-                }
-              },
-              child: const Text('Guardar'),
+                            if (imageUrl == null) {
+                              if (context.mounted) {
+                                setDialogState(() {
+                                  isUploading = false;
+                                });
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  ToastHelper.showError('Error al subir la imagen');
+                                });
+                              }
+                              return;
+                            }
+
+                            // Delete old image if it exists
+                            if (provider.urlImagen != null &&
+                                provider.urlImagen!.isNotEmpty) {
+                              try {
+                                final uri = Uri.parse(provider.urlImagen!);
+                                final pathSegments = uri.pathSegments;
+                                final providersIndex = pathSegments.indexOf('providers');
+                                if (providersIndex != -1 &&
+                                    providersIndex < pathSegments.length - 1) {
+                                  final filePath =
+                                      pathSegments.sublist(providersIndex).join('/');
+                                  await FirebaseStorage.instance
+                                      .ref()
+                                      .child(filePath)
+                                      .delete();
+                                }
+                              } catch (e) {
+                                debugPrint('Error deleting old image: $e');
+                              }
+                            }
+                          }
+
+                          final updateData = {
+                            'name': nameController.text.trim(),
+                            'email': emailController.text.trim(),
+                            'phone': phoneController.text.trim().isEmpty
+                                ? null
+                                : phoneController.text.trim(),
+                            'address': addressController.text.trim().isEmpty
+                                ? null
+                                : addressController.text.trim(),
+                            'city': cityController.text.trim().isEmpty
+                                ? null
+                                : cityController.text.trim(),
+                            'deliveryZone': zoneController.text.trim().isEmpty
+                                ? null
+                                : zoneController.text.trim(),
+                            'imageUrl': imageUrl,
+                            'isOpen': isOpen,
+                            'isActive': isActive,
+                            'commissionRate': commissionRateController.text.trim().isEmpty
+                                ? null
+                                : double.parse(commissionRateController.text.trim()),
+                            'updatedAt': FieldValue.serverTimestamp(),
+                          };
+
+                          // Remove null values
+                          updateData.removeWhere((key, value) => value == null);
+
+                          await FirebaseFirestore.instance
+                              .collection('providers')
+                              .doc(provider.id)
+                              .update(updateData);
+
+                          if (context.mounted) {
+                            Navigator.of(context).pop();
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              ToastHelper.showSuccess('Proveedor actualizado exitosamente');
+                            });
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            setDialogState(() {
+                              isUploading = false;
+                            });
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              ToastHelper.showError('Error al actualizar proveedor: $e');
+                            });
+                          }
+                        }
+                      }
+                    },
+              child: isUploading
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Guardar'),
             ),
           ],
         ),
       ),
-    );
+    ).then((_) {
+      // Dispose controllers after dialog is fully closed
+      Future.delayed(const Duration(milliseconds: 200), () {
+        try {
+          nameController.dispose();
+          emailController.dispose();
+          phoneController.dispose();
+          addressController.dispose();
+          cityController.dispose();
+          zoneController.dispose();
+          commissionRateController.dispose();
+        } catch (e) {
+          // Controllers may already be disposed, ignore
+        }
+      });
+    });
   }
 
   bool _isValidUrl(String url) {
@@ -750,6 +1018,187 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
     } catch (e) {
       if (mounted) {
         ToastHelper.showError('Error: $e');
+      }
+    }
+  }
+
+  Future<void> _showViewProviderDialog(
+      BuildContext context, ModeloProveedor provider) async {
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Detalles del Proveedor'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (provider.urlImagen != null &&
+                  provider.urlImagen!.isNotEmpty &&
+                  _isValidUrl(provider.urlImagen!))
+                Container(
+                  height: 150,
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: CachedNetworkImage(
+                      imageUrl: provider.urlImagen!,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => const Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                      errorWidget: (context, url, error) => const Icon(Icons.error),
+                    ),
+                  ),
+                ),
+              _buildDetailRow('Nombre', provider.nombre),
+              _buildDetailRow('Email', provider.email),
+              if (provider.telefono != null && provider.telefono!.isNotEmpty)
+                _buildDetailRow('Teléfono', provider.telefono!),
+              if (provider.direccion != null && provider.direccion!.isNotEmpty)
+                _buildDetailRow('Dirección', provider.direccion!),
+              if (provider.ciudad != null && provider.ciudad!.isNotEmpty)
+                _buildDetailRow('Ciudad', provider.ciudad!),
+              if (provider.zonaEntrega != null && provider.zonaEntrega!.isNotEmpty)
+                _buildDetailRow('Zona de Entrega', provider.zonaEntrega!),
+              if (provider.tasaComision != null)
+                _buildDetailRow('Tasa de Comisión', '${provider.tasaComision}%'),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Chip(
+                    label: Text(
+                      provider.estaActivo ? 'Activo' : 'Inactivo',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    backgroundColor: provider.estaActivo
+                        ? Colors.green.shade100
+                        : Colors.red.shade100,
+                  ),
+                  const SizedBox(width: 8),
+                  Chip(
+                    label: Text(
+                      provider.estaAbierto ? 'Abierto' : 'Cerrado',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    backgroundColor: provider.estaAbierto
+                        ? Colors.blue.shade100
+                        : Colors.grey.shade100,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.grey,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showDeleteProviderDialog(
+      BuildContext context, ModeloProveedor provider) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar Proveedor'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('¿Está seguro de que desea eliminar este proveedor?'),
+            const SizedBox(height: 16),
+            Text(
+              'Proveedor: ${provider.nombre}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            Text('Email: ${provider.email}'),
+            const SizedBox(height: 16),
+            const Text(
+              'Esta acción no se puede deshacer.',
+              style: TextStyle(
+                color: Colors.red,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await _deleteProvider(provider);
+    }
+  }
+
+  Future<void> _deleteProvider(ModeloProveedor provider) async {
+    try {
+      // Delete the provider document
+      await FirebaseFirestore.instance
+          .collection('providers')
+          .doc(provider.id)
+          .delete();
+
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ToastHelper.showSuccess('Proveedor eliminado exitosamente');
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ToastHelper.showError('Error al eliminar proveedor: $e');
+        });
       }
     }
   }

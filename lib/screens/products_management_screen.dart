@@ -236,21 +236,31 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
                             ),
                           ],
                         ),
-                        trailing: PopupMenuButton(
-                          itemBuilder: (context) => [
-                            PopupMenuItem(
-                              child: const Row(
+                        trailing: PopupMenuButton<String>(
+                          itemBuilder: (context) => <PopupMenuEntry<String>>[
+                            const PopupMenuItem<String>(
+                              value: 'view',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.visibility, size: 20),
+                                  SizedBox(width: 8),
+                                  Text('Ver'),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem<String>(
+                              value: 'edit',
+                              child: Row(
                                 children: [
                                   Icon(Icons.edit, size: 20),
                                   SizedBox(width: 8),
                                   Text('Editar'),
                                 ],
                               ),
-                              onTap: () {
-                                // TODO: Implement edit functionality
-                              },
                             ),
-                            PopupMenuItem(
+                            const PopupMenuDivider(),
+                            PopupMenuItem<String>(
+                              value: 'toggle',
                               child: Row(
                                 children: [
                                   Icon(
@@ -265,26 +275,38 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
                                       : 'Activar'),
                                 ],
                               ),
-                              onTap: () {
-                                _toggleProductStatus(product);
-                              },
                             ),
-                            PopupMenuItem(
-                              child: const Row(
+                            const PopupMenuDivider(),
+                            const PopupMenuItem<String>(
+                              value: 'delete',
+                              child: Row(
                                 children: [
                                   Icon(Icons.delete, size: 20, color: Colors.red),
                                   SizedBox(width: 8),
                                   Text('Eliminar', style: TextStyle(color: Colors.red)),
                                 ],
                               ),
-                              onTap: () {
+                            ),
+                          ],
+                          onSelected: (value) {
+                            switch (value) {
+                              case 'view':
+                                _showViewProductDialog(context, product);
+                                break;
+                              case 'edit':
+                                // TODO: Implement edit functionality
+                                break;
+                              case 'toggle':
+                                _toggleProductStatus(product);
+                                break;
+                              case 'delete':
                                 Future.delayed(
                                   const Duration(milliseconds: 100),
                                   () => _showDeleteProductDialog(context, product),
                                 );
-                              },
-                            ),
-                          ],
+                                break;
+                            }
+                          },
                         ),
                         isThreeLine: true,
                       ),
@@ -655,6 +677,115 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
     } catch (e) {
       return false;
     }
+  }
+
+  Future<void> _showViewProductDialog(BuildContext context, Producto product) async {
+    final currencyFormat = NumberFormat.currency(
+      symbol: '\$',
+      decimalDigits: 2,
+    );
+
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Detalles del Producto'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (product.urlImagen != null &&
+                  product.urlImagen!.isNotEmpty &&
+                  _isValidUrl(product.urlImagen!))
+                Container(
+                  height: 200,
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: CachedNetworkImage(
+                      imageUrl: product.urlImagen!,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => const Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                      errorWidget: (context, url, error) => const Icon(Icons.error),
+                    ),
+                  ),
+                ),
+              _buildDetailRow('Nombre', product.nombre),
+              _buildDetailRow('SKU', product.sku),
+              _buildDetailRow('Categoría', product.categoria),
+              if (product.descripcion != null && product.descripcion!.isNotEmpty)
+                _buildDetailRow('Descripción', product.descripcion!),
+              _buildDetailRow('Precio', currencyFormat.format(product.precio)),
+              _buildDetailRow('Stock', '${product.stock}'),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Chip(
+                    label: Text(
+                      product.estaActivo ? 'Activo' : 'Inactivo',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    backgroundColor: product.estaActivo
+                        ? Colors.green.shade100
+                        : Colors.red.shade100,
+                  ),
+                  const SizedBox(width: 8),
+                  Chip(
+                    label: Text(
+                      product.estaDisponible ? 'Disponible' : 'No Disponible',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    backgroundColor: product.estaDisponible
+                        ? Colors.blue.shade100
+                        : Colors.grey.shade100,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.grey,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showDeleteProductDialog(BuildContext context, Producto product) async {

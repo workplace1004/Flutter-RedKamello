@@ -27,6 +27,12 @@ dependencies:
   # Utilidades
   intl: ^0.19.0
   image_picker: ^1.0.7
+  
+  # Supplier Panel Dependencies
+  flutter_secure_storage: ^9.0.0
+  firebase_messaging: ^14.7.9
+  url_launcher: ^6.2.2
+  permission_handler: ^11.1.0
 
 dev_dependencies:
   flutter_test:
