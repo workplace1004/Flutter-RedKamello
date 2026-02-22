@@ -12,7 +12,7 @@ class GeneralAuthService extends ChangeNotifier {
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
   static const String _superAdminEmail = 'super@admin.com';
-  static const String _superAdminPassword = 'Superadmin123!';
+  static const String _superAdminPassword = 'Superadmin123!'; // Note: Capital S
 
   UserType _userType = UserType.none;
   bool _isLoading = true;
@@ -58,38 +58,87 @@ class GeneralAuthService extends ChangeNotifier {
       _isLoading = true;
       notifyListeners();
 
-      // Check if super admin
-      if (email == _superAdminEmail && password == _superAdminPassword) {
-        // Sign in with Firebase Auth
-        try {
-          await _auth.signInWithEmailAndPassword(
-            email: email,
-            password: password,
-          );
-        } on FirebaseAuthException catch (e) {
-          if (e.code == 'user-not-found') {
+      final trimmedEmail = email.trim();
+      final trimmedPassword = password.trim();
+
+      debugPrint('Login attempt: email=$trimmedEmail');
+
+      // Check if super admin email
+      final isSuperAdminEmail = trimmedEmail == _superAdminEmail;
+      
+      debugPrint('Is super admin email: $isSuperAdminEmail');
+      
+      // For super admin, we'll verify after Firebase Auth succeeds
+      // This allows us to trust Firebase Auth's password validation
+
+      // Sign in with Firebase Auth
+      try {
+        debugPrint('Attempting Firebase Auth sign in...');
+        await _auth.signInWithEmailAndPassword(
+          email: trimmedEmail,
+          password: trimmedPassword,
+        );
+        debugPrint('Firebase Auth sign in successful');
+      } on FirebaseAuthException catch (e) {
+        debugPrint('Firebase Auth error: ${e.code} - ${e.message}');
+        if (e.code == 'user-not-found') {
+          // Only create user if password matches expected value for super admin
+          if (isSuperAdminEmail && trimmedPassword == _superAdminPassword) {
+            debugPrint('Creating super admin user...');
             await _auth.createUserWithEmailAndPassword(
-              email: email,
-              password: password,
+              email: trimmedEmail,
+              password: trimmedPassword,
             );
+            debugPrint('Super admin user created successfully');
+          } else if (!isSuperAdminEmail) {
+            // For providers, create user and verify in providers collection
+            await _auth.createUserWithEmailAndPassword(
+              email: trimmedEmail,
+              password: trimmedPassword,
+            );
+            debugPrint('User created, will verify in providers collection');
           } else {
-            rethrow;
+            debugPrint('Cannot create user - credentials invalid');
+            throw Exception('Credenciales inválidas');
           }
+        } else {
+          debugPrint('Firebase Auth error rethrown: ${e.code}');
+          rethrow;
         }
-
-        await _storage.write(key: 'user_type', value: 'superAdmin');
-        await _storage.write(key: 'admin_email', value: email);
-
-        _userType = UserType.superAdmin;
-        _isLoading = false;
-        notifyListeners();
-        return true;
       }
+
+      // After successful Firebase Auth, determine user type based on email
+      debugPrint('Determining user type after successful Firebase Auth...');
+      debugPrint('Current user email: ${_auth.currentUser?.email}');
+      debugPrint('Is super admin email: $isSuperAdminEmail');
+      
+      if (isSuperAdminEmail) {
+        debugPrint('Setting user type to superAdmin');
+        try {
+          await _storage.write(key: 'user_type', value: 'superAdmin');
+          await _storage.write(key: 'admin_email', value: trimmedEmail);
+          debugPrint('Storage write successful');
+
+          _userType = UserType.superAdmin;
+          _isLoading = false;
+          debugPrint('Super admin login successful, userType: $_userType');
+          debugPrint('isSuperAdmin getter: $isSuperAdmin');
+          debugPrint('Notifying listeners...');
+          notifyListeners();
+          debugPrint('Login complete, returning true');
+          return true;
+        } catch (e) {
+          debugPrint('Error writing to storage: $e');
+          rethrow;
+        }
+      }
+      
+      debugPrint('Not super admin, checking providers...');
 
       // Check if supplier/provider
       final providersQuery = await _firestore
           .collection('providers')
-          .where('email', isEqualTo: email)
+          .where('email', isEqualTo: trimmedEmail)
           .limit(1)
           .get();
 
@@ -105,18 +154,19 @@ class GeneralAuthService extends ChangeNotifier {
         throw Exception('Cuenta de proveedor inactiva. Por favor contacte soporte.');
       }
 
-      // Sign in with Firebase Auth
+      // Sign in with Firebase Auth (already done above for super admin, but need to do for providers)
+      // Note: This code path is only for providers now
       try {
         await _auth.signInWithEmailAndPassword(
-          email: email,
-          password: password,
+          email: trimmedEmail,
+          password: trimmedPassword,
         );
       } on FirebaseAuthException catch (e) {
         if (e.code == 'user-not-found') {
           // Create provider user if it doesn't exist
           await _auth.createUserWithEmailAndPassword(
-            email: email,
-            password: password,
+            email: trimmedEmail,
+            password: trimmedPassword,
           );
         } else {
           rethrow;
