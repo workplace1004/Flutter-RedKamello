@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import '../utils/toast_helper.dart';
 import '../utils/image_upload_helper.dart';
 
@@ -215,9 +216,31 @@ class _MasterProductCatalogScreenState
                               Text('${data['description']}'),
                           ],
                         ),
-                        trailing: PopupMenuButton(
-                          itemBuilder: (context) => [
-                            const PopupMenuItem(
+                        trailing: PopupMenuButton<String>(
+                          itemBuilder: (context) => <PopupMenuEntry<String>>[
+                            const PopupMenuItem<String>(
+                              value: 'view',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.visibility, size: 20),
+                                  SizedBox(width: 8),
+                                  Text('Ver'),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem<String>(
+                              value: 'edit',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.edit, size: 20),
+                                  SizedBox(width: 8),
+                                  Text('Editar'),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem<String>(
+                              value: 'assign',
                               child: Row(
                                 children: [
                                   Icon(Icons.store, size: 20),
@@ -225,12 +248,33 @@ class _MasterProductCatalogScreenState
                                   Text('Asignar a Proveedores'),
                                 ],
                               ),
-                              value: 'assign',
+                            ),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem<String>(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.delete, size: 20, color: Colors.red),
+                                  SizedBox(width: 8),
+                                  Text('Eliminar', style: TextStyle(color: Colors.red)),
+                                ],
+                              ),
                             ),
                           ],
                           onSelected: (value) {
-                            if (value == 'assign') {
-                              _showAssignProductDialog(productId, data);
+                            switch (value) {
+                              case 'view':
+                                _showViewMasterProductDialog(context, productId, data);
+                                break;
+                              case 'edit':
+                                _showEditMasterProductDialog(context, productId, data);
+                                break;
+                              case 'assign':
+                                _showAssignProductDialog(productId, data);
+                                break;
+                              case 'delete':
+                                _showDeleteMasterProductDialog(context, productId, data);
+                                break;
                             }
                           },
                         ),
@@ -671,6 +715,456 @@ class _MasterProductCatalogScreenState
         ),
       ),
     );
+  }
+
+  Future<void> _showViewMasterProductDialog(
+      BuildContext context, String productId, Map<String, dynamic> productData) async {
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Detalles del Producto'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (productData['imageUrl'] != null &&
+                  (productData['imageUrl'] as String).isNotEmpty &&
+                  _isValidUrl(productData['imageUrl'] as String))
+                Container(
+                  height: 200,
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: CachedNetworkImage(
+                      imageUrl: productData['imageUrl'] as String,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => const Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                      errorWidget: (context, url, error) => const Icon(Icons.error),
+                    ),
+                  ),
+                ),
+              _buildDetailRow('Nombre', productData['name'] ?? ''),
+              _buildDetailRow('SKU', productData['sku'] ?? ''),
+              _buildDetailRow('Categoría', productData['category'] ?? ''),
+              if (productData['description'] != null &&
+                  (productData['description'] as String).isNotEmpty)
+                _buildDetailRow('Descripción', productData['description'] as String),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.grey,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showEditMasterProductDialog(
+      BuildContext context, String productId, Map<String, dynamic> productData) async {
+    final formKey = GlobalKey<FormState>();
+    final nameController = TextEditingController(text: productData['name'] ?? '');
+    final skuController = TextEditingController(text: productData['sku'] ?? '');
+    final categoryController = TextEditingController(text: productData['category'] ?? '');
+    final descriptionController =
+        TextEditingController(text: productData['description'] ?? '');
+    XFile? selectedImage;
+    bool isUploading = false;
+
+    await showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Editar Producto del Catálogo Maestro'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre *',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'El nombre es requerido';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: skuController,
+                    decoration: const InputDecoration(
+                      labelText: 'SKU *',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'El SKU es requerido';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: categoryController,
+                    decoration: const InputDecoration(
+                      labelText: 'Categoría *',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'La categoría es requerida';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: descriptionController,
+                    decoration: const InputDecoration(
+                      labelText: 'Descripción',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 3,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Imagen del Producto',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (productData['imageUrl'] != null &&
+                      (productData['imageUrl'] as String).isNotEmpty &&
+                      _isValidUrl(productData['imageUrl'] as String) &&
+                      selectedImage == null)
+                    Container(
+                      height: 150,
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: CachedNetworkImage(
+                          imageUrl: productData['imageUrl'] as String,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => const Center(
+                            child: CircularProgressIndicator(),
+                          ),
+                          errorWidget: (context, url, error) => const Icon(Icons.error),
+                        ),
+                      ),
+                    ),
+                  if (selectedImage != null)
+                    Container(
+                      height: 150,
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.file(
+                          File(selectedImage!.path),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final source = await ImageUploadHelper.showImageSourceDialog(context);
+                      if (source != null) {
+                        final image = await ImageUploadHelper.pickImage(source: source);
+                        if (image != null) {
+                          setDialogState(() {
+                            selectedImage = image;
+                          });
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.image),
+                    label: Text(selectedImage == null
+                        ? 'Seleccionar Imagen'
+                        : 'Cambiar Imagen'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      minimumSize: const Size(double.infinity, 48),
+                    ),
+                  ),
+                  if (selectedImage != null)
+                    TextButton.icon(
+                      onPressed: () {
+                        setDialogState(() {
+                          selectedImage = null;
+                        });
+                      },
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      label: const Text(
+                        'Eliminar Imagen',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: isUploading
+                  ? null
+                  : () async {
+                      if (formKey.currentState!.validate()) {
+                        setDialogState(() {
+                          isUploading = true;
+                        });
+
+                        try {
+                          String? imageUrl = productData['imageUrl'] as String?;
+
+                          // Upload new image if selected
+                          if (selectedImage != null) {
+                            final timestamp = DateTime.now().millisecondsSinceEpoch;
+                            final fileName =
+                                'master_products/${timestamp}_${selectedImage!.name}';
+                            imageUrl = await ImageUploadHelper.uploadImage(
+                              selectedImage!,
+                              fileName,
+                            );
+
+                            if (imageUrl == null) {
+                              if (context.mounted) {
+                                setDialogState(() {
+                                  isUploading = false;
+                                });
+                                ToastHelper.showError('Error al subir la imagen');
+                              }
+                              return;
+                            }
+
+                            // Delete old image if it exists
+                            if (productData['imageUrl'] != null &&
+                                (productData['imageUrl'] as String).isNotEmpty) {
+                              try {
+                                final uri = Uri.parse(productData['imageUrl'] as String);
+                                final pathSegments = uri.pathSegments;
+                                final productsIndex = pathSegments.indexOf('master_products');
+                                if (productsIndex != -1 &&
+                                    productsIndex < pathSegments.length - 1) {
+                                  final filePath =
+                                      pathSegments.sublist(productsIndex).join('/');
+                                  await FirebaseStorage.instance
+                                      .ref()
+                                      .child(filePath)
+                                      .delete();
+                                }
+                              } catch (e) {
+                                debugPrint('Error deleting old image: $e');
+                              }
+                            }
+                          }
+
+                          // Update product in Firestore
+                          await FirebaseFirestore.instance
+                              .collection('master_products')
+                              .doc(productId)
+                              .update({
+                            'name': nameController.text.trim(),
+                            'sku': skuController.text.trim(),
+                            'category': categoryController.text.trim(),
+                            'description': descriptionController.text.trim().isEmpty
+                                ? null
+                                : descriptionController.text.trim(),
+                            'imageUrl': imageUrl,
+                            'updatedAt': FieldValue.serverTimestamp(),
+                          });
+
+                          if (context.mounted) {
+                            Navigator.of(context).pop();
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              ToastHelper.showSuccess(
+                                  'Producto actualizado exitosamente');
+                            });
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            setDialogState(() {
+                              isUploading = false;
+                            });
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              ToastHelper.showError('Error: $e');
+                            });
+                          }
+                        }
+                      }
+                    },
+              child: isUploading
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    // Dispose controllers after dialog is fully closed
+    Future.delayed(const Duration(milliseconds: 200), () {
+      try {
+        nameController.dispose();
+        skuController.dispose();
+        descriptionController.dispose();
+        categoryController.dispose();
+      } catch (e) {
+        // Controllers may already be disposed, ignore
+      }
+    });
+  }
+
+  Future<void> _showDeleteMasterProductDialog(
+      BuildContext context, String productId, Map<String, dynamic> productData) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar Producto'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('¿Está seguro de que desea eliminar este producto del catálogo maestro?'),
+            const SizedBox(height: 16),
+            Text(
+              'Producto: ${productData['name'] ?? ''}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            Text('SKU: ${productData['sku'] ?? ''}'),
+            const SizedBox(height: 16),
+            const Text(
+              'Esta acción no se puede deshacer.',
+              style: TextStyle(
+                color: Colors.red,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await _deleteMasterProduct(productId, productData);
+    }
+  }
+
+  Future<void> _deleteMasterProduct(
+      String productId, Map<String, dynamic> productData) async {
+    try {
+      // Delete the product document
+      await FirebaseFirestore.instance
+          .collection('master_products')
+          .doc(productId)
+          .delete();
+
+      // Optionally delete the image from Firebase Storage if it exists
+      if (productData['imageUrl'] != null &&
+          (productData['imageUrl'] as String).isNotEmpty) {
+        try {
+          // Extract the file path from the URL
+          final uri = Uri.parse(productData['imageUrl'] as String);
+          final pathSegments = uri.pathSegments;
+          // Find the 'master_products' segment and get everything after it
+          final productsIndex = pathSegments.indexOf('master_products');
+          if (productsIndex != -1 && productsIndex < pathSegments.length - 1) {
+            final filePath = pathSegments.sublist(productsIndex).join('/');
+            await FirebaseStorage.instance.ref().child(filePath).delete();
+          }
+        } catch (e) {
+          // If image deletion fails, continue with product deletion
+          debugPrint('Error deleting image: $e');
+        }
+      }
+
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ToastHelper.showSuccess('Producto eliminado exitosamente');
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ToastHelper.showError('Error al eliminar producto: $e');
+        });
+      }
+    }
   }
 }
 
