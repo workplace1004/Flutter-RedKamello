@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:provider/provider.dart';
 import 'firebase_options.dart';
+import 'auth/admin_auth_service.dart';
+import 'screens/admin_login_screen.dart';
 import 'screens/home_screen.dart';
 import 'utils/toast_helper.dart';
 
@@ -23,15 +26,43 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Red Kamello Admin',
-      debugShowCheckedModeBanner: false,
-      navigatorKey: ToastHelper.navigatorKey,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AdminAuthService()),
+      ],
+      child: MaterialApp(
+        title: 'Red Kamello Admin',
+        debugShowCheckedModeBanner: false,
+        navigatorKey: ToastHelper.navigatorKey,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+          useMaterial3: true,
+        ),
+        home: const AuthWrapper(),
       ),
-      home: const HomeScreen(),
+    );
+  }
+}
+
+class AuthWrapper extends StatelessWidget {
+  const AuthWrapper({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AdminAuthService>(
+      builder: (context, authService, _) {
+        if (authService.isLoading) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        
+        if (authService.isAuthenticated) {
+          return const HomeScreen();
+        }
+        
+        return const AdminLoginScreen();
+      },
     );
   }
 }

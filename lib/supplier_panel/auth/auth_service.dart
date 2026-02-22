@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/supplier_provider_model.dart';
+import '../services/notification_service.dart';
 
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -89,6 +90,14 @@ class AuthService extends ChangeNotifier {
       await _storage.write(key: 'auth_token', value: token);
       await _storage.write(key: 'provider_id', value: providerDoc.id);
 
+      // Subscribe to provider notifications
+      try {
+        final notificationService = NotificationService();
+        await notificationService.subscribeToProvider(providerDoc.id);
+      } catch (e) {
+        debugPrint('Error subscribing to notifications: $e');
+      }
+
       _isAuthenticated = true;
       _isLoading = false;
       notifyListeners();
@@ -130,6 +139,16 @@ class AuthService extends ChangeNotifier {
 
   Future<void> logout() async {
     try {
+      // Unsubscribe from notifications
+      if (_currentProvider != null) {
+        try {
+          final notificationService = NotificationService();
+          await notificationService.unsubscribeFromProvider(_currentProvider!.id);
+        } catch (e) {
+          debugPrint('Error unsubscribing from notifications: $e');
+        }
+      }
+
       await _auth.signOut();
       await _clearStorage();
       _currentProvider = null;

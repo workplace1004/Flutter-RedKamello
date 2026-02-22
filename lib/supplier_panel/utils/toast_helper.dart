@@ -20,7 +20,7 @@ class ToastHelper {
     if (context == null) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final overlay = Overlay.of(context);
+      final overlay = Overlay.maybeOf(context);
       if (overlay == null) return;
 
       final overlayEntry = OverlayEntry(
