@@ -3,14 +3,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../auth/auth_service.dart';
+import '../../auth/general_auth_service.dart';
 import '../models/supplier_order_model.dart';
+import '../models/supplier_provider_model.dart';
 import '../services/order_service.dart';
 import 'order_detail_screen.dart';
 import 'stock_management_screen.dart';
 import '../utils/toast_helper.dart';
 
 class SupplierDashboardScreen extends StatefulWidget {
-  const SupplierDashboardScreen({super.key});
+  final String? providerId; // Optional: for admin viewing a specific provider
+  
+  const SupplierDashboardScreen({super.key, this.providerId});
 
   @override
   State<SupplierDashboardScreen> createState() => _SupplierDashboardScreenState();
@@ -18,17 +22,110 @@ class SupplierDashboardScreen extends StatefulWidget {
 
 class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   final OrderService _orderService = OrderService();
+  SupplierProvider? _provider;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProvider();
+  }
+
+  Future<void> _loadProvider() async {
+    if (widget.providerId != null) {
+      // Load provider by ID (for admin view)
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('providers')
+            .doc(widget.providerId)
+            .get();
+        if (doc.exists) {
+          setState(() {
+            _provider = SupplierProvider.fromFirestore(doc);
+            _isLoading = false;
+          });
+        } else {
+          setState(() {
+            _isLoading = false;
+          });
+        }
+      } catch (e) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    } else {
+      // Try to get from providers
+      _getProviderFromContext();
+    }
+  }
+
+  void _getProviderFromContext() {
+    // Try GeneralAuthService first (main app)
+    try {
+      final generalAuth = context.read<GeneralAuthService?>();
+      if (generalAuth != null && generalAuth.isSupplier) {
+        setState(() {
+          _provider = generalAuth.currentProvider;
+          _isLoading = false;
+        });
+        return;
+      }
+    } catch (e) {
+      // GeneralAuthService not available
+    }
+
+    // Try AuthService (supplier panel app)
+    try {
+      final authService = context.read<AuthService?>();
+      if (authService != null) {
+        setState(() {
+          _provider = authService.currentProvider;
+          _isLoading = false;
+        });
+        return;
+      }
+    } catch (e) {
+      // AuthService not available
+    }
+
+    setState(() {
+      _isLoading = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final authService = context.watch<AuthService>();
-    final provider = authService.currentProvider;
+    // Use watch for reactive updates
+    SupplierProvider? provider = _provider;
+    
+    // Try to get from context if not loaded
+    if (provider == null && !_isLoading) {
+      try {
+        final generalAuth = context.watch<GeneralAuthService?>();
+        if (generalAuth != null && generalAuth.isSupplier) {
+          provider = generalAuth.currentProvider;
+        }
+      } catch (e) {
+        try {
+          final authService = context.watch<AuthService?>();
+          if (authService != null) {
+            provider = authService.currentProvider;
+          }
+        } catch (e) {
+          // Neither available
+        }
+      }
+    }
 
-    if (provider == null) {
+    if (_isLoading || provider == null) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );
     }
+    
+    // At this point, provider is guaranteed to be non-null
+    final nonNullProvider = provider;
 
     return Scaffold(
       appBar: AppBar(
@@ -36,8 +133,8 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.store),
-            onPressed: () => _showStoreToggleDialog(context, provider),
-            tooltip: provider.isOpen ? 'Tienda Abierta' : 'Tienda Cerrada',
+            onPressed: () => _showStoreToggleDialog(context, nonNullProvider),
+            tooltip: nonNullProvider.isOpen ? 'Tienda Abierta' : 'Tienda Cerrada',
           ),
           IconButton(
             icon: const Icon(Icons.inventory),
@@ -45,17 +142,18 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => StockManagementScreen(providerId: provider.id),
+                  builder: (_) => StockManagementScreen(providerId: nonNullProvider.id),
                 ),
               );
             },
             tooltip: 'Gestión de Stock',
           ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => _handleLogout(context, authService),
-            tooltip: 'Cerrar Sesión',
-          ),
+          if (widget.providerId == null) // Only show logout if not viewing as admin
+            IconButton(
+              icon: const Icon(Icons.logout),
+              onPressed: () => _handleLogout(context),
+              tooltip: 'Cerrar Sesión',
+            ),
         ],
       ),
       body: Column(
@@ -64,19 +162,19 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
-            color: provider.isOpen ? Colors.green.shade50 : Colors.red.shade50,
+            color: nonNullProvider.isOpen ? Colors.green.shade50 : Colors.red.shade50,
             child: Row(
               children: [
                 Icon(
-                  provider.isOpen ? Icons.store : Icons.store_mall_directory_outlined,
-                  color: provider.isOpen ? Colors.green : Colors.red,
+                  nonNullProvider.isOpen ? Icons.store : Icons.store_mall_directory_outlined,
+                  color: nonNullProvider.isOpen ? Colors.green : Colors.red,
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  provider.isOpen ? 'Tienda Abierta' : 'Tienda Cerrada',
+                  nonNullProvider.isOpen ? 'Tienda Abierta' : 'Tienda Cerrada',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: provider.isOpen ? Colors.green.shade700 : Colors.red.shade700,
+                    color: nonNullProvider.isOpen ? Colors.green.shade700 : Colors.red.shade700,
                   ),
                 ),
               ],
@@ -85,7 +183,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
           // Orders List
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
-              stream: _orderService.getOrdersStream(provider.id),
+              stream: _orderService.getOrdersStream(nonNullProvider.id),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -276,7 +374,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   }
 
   Future<void> _showStoreToggleDialog(
-      BuildContext context, provider) async {
+      BuildContext context, SupplierProvider provider) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -309,7 +407,28 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
           'updatedAt': FieldValue.serverTimestamp(),
         });
 
-        await context.read<AuthService>().refreshProvider();
+        // Refresh provider if available
+        try {
+          final authService = context.read<AuthService?>();
+          if (authService != null) {
+            await authService.refreshProvider();
+          }
+        } catch (e) {
+          // AuthService not available, try GeneralAuthService or reload from Firestore
+          try {
+            final generalAuth = context.read<GeneralAuthService?>();
+            if (generalAuth != null && generalAuth.isSupplier && generalAuth.currentProvider?.id == provider.id) {
+              // Provider is already loaded in GeneralAuthService, just reload from state
+              _loadProvider();
+            } else {
+              // Reload from Firestore
+              _loadProvider();
+            }
+          } catch (e) {
+            // Neither available, just reload from state
+            _loadProvider();
+          }
+        }
 
         if (mounted) {
           ToastHelper.showSuccess(
@@ -324,7 +443,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
     }
   }
 
-  Future<void> _handleLogout(BuildContext context, AuthService authService) async {
+  Future<void> _handleLogout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -344,7 +463,23 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
     );
 
     if (confirmed == true) {
-      await authService.logout();
+      // Try to logout from available auth service
+      try {
+        final authService = context.read<AuthService?>();
+        if (authService != null) {
+          await authService.logout();
+        }
+      } catch (e) {
+        try {
+          final generalAuth = context.read<GeneralAuthService?>();
+          if (generalAuth != null) {
+            await generalAuth.logout();
+          }
+        } catch (e) {
+          // Neither available
+        }
+      }
+      
       if (mounted) {
         ToastHelper.showInfo('Sesión cerrada');
       }

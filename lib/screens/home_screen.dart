@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../auth/admin_auth_service.dart';
+import '../auth/general_auth_service.dart';
 import '../utils/toast_helper.dart';
+import 'super_admin_dashboard_screen.dart';
 import 'providers_management_screen.dart';
 import 'products_management_screen.dart';
 import 'all_orders_screen.dart';
@@ -19,6 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
   final List<Widget> _screens = [
+    const SuperAdminDashboardScreen(),
     const ProvidersManagementScreen(),
     const ProductsManagementScreen(),
     const AllOrdersScreen(),
@@ -46,7 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     if (confirmed == true && mounted) {
-      final authService = context.read<AdminAuthService>();
+      final authService = context.read<GeneralAuthService>();
       await authService.logout();
       
       // The AuthWrapper will automatically show login screen
@@ -78,29 +80,34 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         destinations: const [
           NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard),
+            label: '',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.store_outlined),
             selectedIcon: Icon(Icons.store),
-            label: 'Proveedores',
+            label: '',
           ),
           NavigationDestination(
             icon: Icon(Icons.inventory_2_outlined),
             selectedIcon: Icon(Icons.inventory_2),
-            label: 'Productos',
+            label: '',
           ),
           NavigationDestination(
             icon: Icon(Icons.shopping_cart_outlined),
             selectedIcon: Icon(Icons.shopping_cart),
-            label: 'Pedidos',
+            label: '',
           ),
           NavigationDestination(
             icon: Icon(Icons.library_books_outlined),
             selectedIcon: Icon(Icons.library_books),
-            label: 'Catálogo',
+            label: '',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings),
-            label: 'Config',
+            label: '',
           ),
         ],
       ),

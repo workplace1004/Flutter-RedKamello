@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -72,33 +73,53 @@ class GeneralAuthService extends ChangeNotifier {
       // This allows us to trust Firebase Auth's password validation
 
       // Sign in with Firebase Auth
+      debugPrint('=== FIREBASE AUTH START ===');
+      debugPrint('Email: $trimmedEmail');
+      debugPrint('Password length: ${trimmedPassword.length}');
+      debugPrint('Firebase initialized: ${Firebase.apps.isNotEmpty}');
+      
       try {
         debugPrint('Attempting Firebase Auth sign in...');
         final userCredential = await _auth.signInWithEmailAndPassword(
           email: trimmedEmail,
           password: trimmedPassword,
         );
-        debugPrint('Firebase Auth sign in successful');
-        debugPrint('User ID: ${userCredential.user?.uid}');
+        debugPrint('✅ LOGIN SUCCESS: ${userCredential.user?.uid}');
         debugPrint('User email: ${userCredential.user?.email}');
+        debugPrint('Email verified: ${userCredential.user?.emailVerified}');
       } on FirebaseAuthException catch (e) {
-        debugPrint('Firebase Auth error: ${e.code} - ${e.message}');
+        debugPrint('❌ FIREBASE AUTH ERROR: ${e.code}');
+        debugPrint('MESSAGE: ${e.message}');
+        debugPrint('STACK: ${e.stackTrace}');
+        
         if (e.code == 'user-not-found') {
+          debugPrint('User not found, attempting to create...');
           // Only create user if password matches expected value for super admin
           if (isSuperAdminEmail && trimmedPassword == _superAdminPassword) {
             debugPrint('Creating super admin user...');
-            await _auth.createUserWithEmailAndPassword(
-              email: trimmedEmail,
-              password: trimmedPassword,
-            );
-            debugPrint('Super admin user created successfully');
+            try {
+              final newUser = await _auth.createUserWithEmailAndPassword(
+                email: trimmedEmail,
+                password: trimmedPassword,
+              );
+              debugPrint('✅ Super admin user created: ${newUser.user?.uid}');
+            } catch (createError) {
+              debugPrint('❌ Error creating super admin user: $createError');
+              rethrow;
+            }
           } else if (!isSuperAdminEmail) {
             // For providers, create user and verify in providers collection
-            await _auth.createUserWithEmailAndPassword(
-              email: trimmedEmail,
-              password: trimmedPassword,
-            );
-            debugPrint('User created, will verify in providers collection');
+            debugPrint('Creating provider user...');
+            try {
+              final newUser = await _auth.createUserWithEmailAndPassword(
+                email: trimmedEmail,
+                password: trimmedPassword,
+              );
+              debugPrint('✅ Provider user created: ${newUser.user?.uid}');
+            } catch (createError) {
+              debugPrint('❌ Error creating provider user: $createError');
+              rethrow;
+            }
           } else {
             debugPrint('Cannot create user - credentials invalid');
             throw Exception('Credenciales inválidas');
@@ -108,10 +129,13 @@ class GeneralAuthService extends ChangeNotifier {
           rethrow;
         }
       } catch (e, stackTrace) {
-        debugPrint('Unexpected error during Firebase Auth: $e');
+        debugPrint('❌ GENERAL ERROR during Firebase Auth: $e');
+        debugPrint('Error type: ${e.runtimeType}');
         debugPrint('Stack trace: $stackTrace');
         rethrow;
       }
+      
+      debugPrint('=== FIREBASE AUTH END ===');
 
       // After successful Firebase Auth, determine user type based on email
       debugPrint('=== After Firebase Auth ===');

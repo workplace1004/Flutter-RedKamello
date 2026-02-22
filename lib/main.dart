@@ -4,20 +4,27 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'auth/general_auth_service.dart';
 import 'screens/general_login_screen.dart';
-import 'screens/super_admin_dashboard_screen.dart';
+import 'screens/home_screen.dart';
 import 'supplier_panel/screens/supplier_dashboard_screen.dart';
 import 'utils/toast_helper.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  debugPrint('=== FIREBASE INITIALIZATION START ===');
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-  } catch (e) {
-    debugPrint('Error initializing Firebase: $e');
+    debugPrint('✅ Firebase initialized successfully');
+    debugPrint('Firebase apps count: ${Firebase.apps.length}');
+  } catch (e, stackTrace) {
+    debugPrint('❌ Error initializing Firebase: $e');
+    debugPrint('Stack trace: $stackTrace');
+    // Don't continue if Firebase fails to initialize
+    rethrow;
   }
+  debugPrint('=== FIREBASE INITIALIZATION END ===');
   
   runApp(const MyApp());
 }
@@ -59,7 +66,7 @@ class AuthWrapper extends StatelessWidget {
         }
         
         if (authService.isSuperAdmin) {
-          return const SuperAdminDashboardScreen();
+          return const HomeScreen();
         }
         
         if (authService.isSupplier) {

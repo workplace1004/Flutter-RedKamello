@@ -1,12 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
-import '../auth/general_auth_service.dart';
-import '../utils/toast_helper.dart';
-import 'home_screen.dart';
-import 'general_login_screen.dart';
-import '../supplier_panel/screens/supplier_dashboard_screen.dart';
 
 class SuperAdminDashboardScreen extends StatefulWidget {
   const SuperAdminDashboardScreen({super.key});
@@ -18,61 +12,29 @@ class SuperAdminDashboardScreen extends StatefulWidget {
 class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Super Admin Dashboard'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.admin_panel_settings),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const HomeScreen()),
-              );
-            },
-            tooltip: 'Panel de Administración',
-          ),
-          IconButton(
-            icon: const Icon(Icons.store),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SupplierDashboardScreen()),
-              );
-            },
-            tooltip: 'Panel de Proveedores',
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () => _handleLogout(context),
-            tooltip: 'Cerrar Sesión',
-          ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Summary Cards
+          _buildSummaryCards(),
+          const SizedBox(height: 24),
+          // Orders Chart
+          _buildOrdersChart(),
+          const SizedBox(height: 24),
+          // Orders by Status Pie Chart
+          _buildOrdersByStatusPieChart(),
+          const SizedBox(height: 24),
+          // Providers Chart
+          _buildProvidersChart(),
+          const SizedBox(height: 24),
+          // Products Chart
+          _buildProductsChart(),
+          const SizedBox(height: 24),
+          // Revenue Chart
+          _buildRevenueChart(),
         ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Summary Cards
-            _buildSummaryCards(),
-            const SizedBox(height: 24),
-            // Orders Chart
-            _buildOrdersChart(),
-            const SizedBox(height: 24),
-            // Orders by Status Pie Chart
-            _buildOrdersByStatusPieChart(),
-            const SizedBox(height: 24),
-            // Providers Chart
-            _buildProvidersChart(),
-            const SizedBox(height: 24),
-            // Products Chart
-            _buildProductsChart(),
-            const SizedBox(height: 24),
-            // Revenue Chart
-            _buildRevenueChart(),
-          ],
-        ),
       ),
     );
   }
@@ -745,35 +707,5 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     );
   }
 
-  Future<void> _handleLogout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Cerrar Sesión'),
-        content: const Text('¿Está seguro de que desea cerrar sesión?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Cerrar Sesión'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      final authService = context.read<GeneralAuthService>();
-      await authService.logout();
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const GeneralLoginScreen()),
-        );
-        ToastHelper.showInfo('Sesión cerrada');
-      }
-    }
-  }
 }
 
