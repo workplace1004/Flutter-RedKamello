@@ -74,11 +74,13 @@ class GeneralAuthService extends ChangeNotifier {
       // Sign in with Firebase Auth
       try {
         debugPrint('Attempting Firebase Auth sign in...');
-        await _auth.signInWithEmailAndPassword(
+        final userCredential = await _auth.signInWithEmailAndPassword(
           email: trimmedEmail,
           password: trimmedPassword,
         );
         debugPrint('Firebase Auth sign in successful');
+        debugPrint('User ID: ${userCredential.user?.uid}');
+        debugPrint('User email: ${userCredential.user?.email}');
       } on FirebaseAuthException catch (e) {
         debugPrint('Firebase Auth error: ${e.code} - ${e.message}');
         if (e.code == 'user-not-found') {
@@ -105,33 +107,50 @@ class GeneralAuthService extends ChangeNotifier {
           debugPrint('Firebase Auth error rethrown: ${e.code}');
           rethrow;
         }
+      } catch (e, stackTrace) {
+        debugPrint('Unexpected error during Firebase Auth: $e');
+        debugPrint('Stack trace: $stackTrace');
+        rethrow;
       }
 
       // After successful Firebase Auth, determine user type based on email
+      debugPrint('=== After Firebase Auth ===');
       debugPrint('Determining user type after successful Firebase Auth...');
       debugPrint('Current user email: ${_auth.currentUser?.email}');
       debugPrint('Is super admin email: $isSuperAdminEmail');
       
       if (isSuperAdminEmail) {
+        debugPrint('=== Super Admin Path ===');
         debugPrint('Setting user type to superAdmin');
         try {
+          debugPrint('Writing to storage...');
           await _storage.write(key: 'user_type', value: 'superAdmin');
+          debugPrint('user_type written');
           await _storage.write(key: 'admin_email', value: trimmedEmail);
+          debugPrint('admin_email written');
           debugPrint('Storage write successful');
 
+          debugPrint('Setting _userType...');
           _userType = UserType.superAdmin;
+          debugPrint('_userType set to: $_userType');
           _isLoading = false;
+          debugPrint('_isLoading set to false');
           debugPrint('Super admin login successful, userType: $_userType');
           debugPrint('isSuperAdmin getter: $isSuperAdmin');
+          debugPrint('isAuthenticated getter: $isAuthenticated');
           debugPrint('Notifying listeners...');
           notifyListeners();
+          debugPrint('Listeners notified');
           debugPrint('Login complete, returning true');
           return true;
-        } catch (e) {
+        } catch (e, stackTrace) {
           debugPrint('Error writing to storage: $e');
+          debugPrint('Stack trace: $stackTrace');
           rethrow;
         }
       }
+      
+      debugPrint('Not super admin, continuing to provider check...');
       
       debugPrint('Not super admin, checking providers...');
 
