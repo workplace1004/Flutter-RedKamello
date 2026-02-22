@@ -10,6 +10,29 @@ class SuperAdminDashboardScreen extends StatefulWidget {
 }
 
 class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
+  Widget _buildEmptyState(IconData icon, String message) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            size: 64,
+            color: Colors.grey[400],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            style: TextStyle(
+              fontSize: 16,
+              color: Colors.grey[600],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -148,6 +171,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   }
 
                   final orders = snapshot.data!.docs;
+                  
+                  if (orders.isEmpty) {
+                    return _buildEmptyState(
+                      Icons.bar_chart_outlined,
+                      'No hay pedidos disponibles',
+                    );
+                  }
+                  
                   final now = DateTime.now();
                   final dailyCounts = <int, int>{};
 
@@ -168,9 +199,16 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     }
                   }
 
-                  final maxValue = dailyCounts.values.isEmpty
-                      ? 1
-                      : dailyCounts.values.reduce((a, b) => a > b ? a : b);
+                  // Check if all values are 0
+                  final hasData = dailyCounts.values.any((value) => value > 0);
+                  if (!hasData) {
+                    return _buildEmptyState(
+                      Icons.bar_chart_outlined,
+                      'No hay pedidos en los últimos 7 días',
+                    );
+                  }
+
+                  final maxValue = dailyCounts.values.reduce((a, b) => a > b ? a : b);
 
                   return BarChart(
                     BarChartData(
@@ -275,8 +313,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
 
                   final total = statusCounts.values.fold<int>(0, (a, b) => a + b);
                   if (total == 0) {
-                    return const Center(
-                      child: Text('No hay datos disponibles'),
+                    return _buildEmptyState(
+                      Icons.pie_chart_outline,
+                      'No hay datos disponibles',
                     );
                   }
 
@@ -399,6 +438,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   }
 
                   final providers = snapshot.data!.docs;
+                  
+                  if (providers.isEmpty) {
+                    return _buildEmptyState(
+                      Icons.store_outlined,
+                      'No hay proveedores registrados',
+                    );
+                  }
+                  
                   int active = 0;
                   int inactive = 0;
 
@@ -507,6 +554,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   }
 
                   final products = snapshot.data!.docs;
+                  
+                  if (products.isEmpty) {
+                    return _buildEmptyState(
+                      Icons.inventory_2_outlined,
+                      'No hay productos registrados',
+                    );
+                  }
+                  
                   int available = 0;
                   int unavailable = 0;
 
@@ -620,6 +675,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   }
 
                   final orders = snapshot.data!.docs;
+                  
+                  if (orders.isEmpty) {
+                    return _buildEmptyState(
+                      Icons.trending_up_outlined,
+                      'No hay pedidos entregados disponibles',
+                    );
+                  }
+                  
                   final now = DateTime.now();
                   final dailyRevenue = <int, double>{};
 
@@ -641,9 +704,16 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     }
                   }
 
-                  final maxValue = dailyRevenue.values.isEmpty
-                      ? 100.0
-                      : dailyRevenue.values.reduce((a, b) => a > b ? a : b);
+                  // Check if all values are 0
+                  final hasData = dailyRevenue.values.any((value) => value > 0);
+                  if (!hasData) {
+                    return _buildEmptyState(
+                      Icons.trending_up_outlined,
+                      'No hay ingresos en los últimos 7 días',
+                    );
+                  }
+
+                  final maxValue = dailyRevenue.values.reduce((a, b) => a > b ? a : b);
 
                   return LineChart(
                     LineChartData(
