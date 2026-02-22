@@ -92,12 +92,20 @@ class AdminAuthService extends ChangeNotifier {
 
   Future<void> logout() async {
     try {
+      _isLoading = true;
+      notifyListeners();
+      
       await _auth.signOut();
       await _clearSession();
+      
       _isAuthenticated = false;
+      _isLoading = false;
       notifyListeners();
     } catch (e) {
       debugPrint('Error during logout: $e');
+      _isLoading = false;
+      _isAuthenticated = false;
+      notifyListeners();
     }
   }
 

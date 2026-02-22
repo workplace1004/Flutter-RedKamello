@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../auth/admin_auth_service.dart';
+import '../utils/toast_helper.dart';
 import 'providers_management_screen.dart';
 import 'products_management_screen.dart';
 import 'all_orders_screen.dart';
@@ -23,9 +26,50 @@ class _HomeScreenState extends State<HomeScreen> {
     const BusinessConfigurationScreen(),
   ];
 
+  Future<void> _handleLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cerrar Sesión'),
+        content: const Text('¿Está seguro de que desea cerrar sesión?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Cerrar Sesión'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final authService = context.read<AdminAuthService>();
+      await authService.logout();
+      
+      // The AuthWrapper will automatically show login screen
+      // when isAuthenticated becomes false
+      if (mounted) {
+        ToastHelper.showInfo('Sesión cerrada');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('Red Kamello Admin'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () => _handleLogout(context),
+            tooltip: 'Cerrar Sesión',
+          ),
+        ],
+      ),
       body: _screens[_selectedIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
