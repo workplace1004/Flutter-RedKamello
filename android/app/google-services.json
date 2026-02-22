@@ -1,0 +1,47 @@
+{
+    "project_info": {
+      "project_number": "678083051644",
+      "project_id": "kamello",
+      "storage_bucket": "kamello.firebasestorage.app"
+    },
+    "client": [
+      {
+        "client_info": {
+          "mobilesdk_app_id": "1:678083051644:android:37fa95ddf068bacd0d09f9",
+          "android_client_info": {
+            "package_name": "com.example.red_kamello_admin"
+          }
+        },
+        "oauth_client": [
+          {
+            "client_id": "678083051644-g2gqvr3kkv5q7p82sc3pnn70uukbo5hb.apps.googleusercontent.com",
+            "client_type": 1,
+            "android_info": {
+              "package_name": "com.example.red_kamello_admin",
+              "certificate_hash": "29f479df46e753af9039b1baf34312df92e403d6"
+            }
+          },
+          {
+            "client_id": "678083051644-5gp9jqfedvp2ii2bllfvnhcprorvssns.apps.googleusercontent.com",
+            "client_type": 3
+          }
+        ],
+        "api_key": [
+          {
+            "current_key": "AIzaSyAzkJJTBh3psgninA8HIMnSzgSWk_hIwMw"
+          }
+        ],
+        "services": {
+          "appinvite_service": {
+            "other_platform_oauth_client": [
+              {
+                "client_id": "678083051644-5gp9jqfedvp2ii2bllfvnhcprorvssns.apps.googleusercontent.com",
+                "client_type": 3
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "configuration_version": "1"
+  }

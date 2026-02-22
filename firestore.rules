@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Providers collection
+    // Allow read and write for all (development only - add auth for production)
+    match /providers/{providerId} {
+      allow read, write: if true;
+    }
+
+    // Orders collection
+    // Allow read for all (development), write requires authentication
+    match /orders/{orderId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+      
+      // Allow access to order status history subcollection
+      match /order_status_history/{historyId} {
+        allow read: if true;
+        allow write: if request.auth != null;
+      }
+    }
+
+    // Products collection
+    // Allow read and write for all (development only - add auth for production)
+    match /products/{productId} {
+      allow read, write: if true;
+    }
+
+    // Users collection
+    // Allow authenticated users to read and write their own user document
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Master Products collection (global catalog)
+    // Allow read and write for all (development only - add auth for production)
+    match /master_products/{productId} {
+      allow read, write: if true;
+    }
+
+    // Provider Products collection (assigned products)
+    // Allow read and write for all (development only - add auth for production)
+    match /provider_products/{productId} {
+      allow read, write: if true;
+    }
+
+    // Platform Settings collection
+    // Allow read for all, write for all (development only - add auth for production)
+    match /platform_settings/{settingId} {
+      allow read, write: if true;
+    }
+  }
+}
+
