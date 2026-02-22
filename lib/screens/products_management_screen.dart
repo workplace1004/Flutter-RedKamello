@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import '../models/product_model.dart';
 import '../utils/toast_helper.dart';
 import '../utils/image_upload_helper.dart';
@@ -266,6 +267,21 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
                               ),
                               onTap: () {
                                 _toggleProductStatus(product);
+                              },
+                            ),
+                            PopupMenuItem(
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.delete, size: 20, color: Colors.red),
+                                  SizedBox(width: 8),
+                                  Text('Eliminar', style: TextStyle(color: Colors.red)),
+                                ],
+                              ),
+                              onTap: () {
+                                Future.delayed(
+                                  const Duration(milliseconds: 100),
+                                  () => _showDeleteProductDialog(context, product),
+                                );
                               },
                             ),
                           ],
@@ -638,6 +654,94 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
       return uri.hasScheme && (uri.scheme == 'http' || uri.scheme == 'https') && uri.hasAuthority;
     } catch (e) {
       return false;
+    }
+  }
+
+  Future<void> _showDeleteProductDialog(BuildContext context, Producto product) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar Producto'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('¿Está seguro de que desea eliminar este producto?'),
+            const SizedBox(height: 16),
+            Text(
+              'Producto: ${product.nombre}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            Text('SKU: ${product.sku}'),
+            const SizedBox(height: 16),
+            const Text(
+              'Esta acción no se puede deshacer.',
+              style: TextStyle(
+                color: Colors.red,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await _deleteProduct(product);
+    }
+  }
+
+  Future<void> _deleteProduct(Producto product) async {
+    try {
+      // Delete the product document
+      await FirebaseFirestore.instance
+          .collection('products')
+          .doc(product.id)
+          .delete();
+
+      // Optionally delete the image from Firebase Storage if it exists
+      if (product.urlImagen != null && product.urlImagen!.isNotEmpty) {
+        try {
+          // Extract the file path from the URL
+          final uri = Uri.parse(product.urlImagen!);
+          final pathSegments = uri.pathSegments;
+          // Find the 'products' segment and get everything after it
+          final productsIndex = pathSegments.indexOf('products');
+          if (productsIndex != -1 && productsIndex < pathSegments.length - 1) {
+            final filePath = pathSegments.sublist(productsIndex).join('/');
+            await FirebaseStorage.instance.ref().child(filePath).delete();
+          }
+        } catch (e) {
+          // If image deletion fails, continue with product deletion
+          debugPrint('Error deleting image: $e');
+        }
+      }
+
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ToastHelper.showSuccess('Producto eliminado exitosamente');
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ToastHelper.showError('Error al eliminar producto: $e');
+        });
+      }
     }
   }
 
