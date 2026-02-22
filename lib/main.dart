@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'firebase_options.dart';
-import 'auth/admin_auth_service.dart';
-import 'screens/admin_login_screen.dart';
-import 'screens/home_screen.dart';
+import 'auth/general_auth_service.dart';
+import 'screens/general_login_screen.dart';
+import 'screens/super_admin_dashboard_screen.dart';
+import 'supplier_panel/screens/supplier_dashboard_screen.dart';
 import 'utils/toast_helper.dart';
 
 void main() async {
@@ -28,10 +29,10 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AdminAuthService()),
+        ChangeNotifierProvider(create: (_) => GeneralAuthService()),
       ],
       child: MaterialApp(
-        title: 'Red Kamello Admin',
+        title: 'Red Kamello Network',
         debugShowCheckedModeBanner: false,
         navigatorKey: ToastHelper.navigatorKey,
         theme: ThemeData(
@@ -49,7 +50,7 @@ class AuthWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<AdminAuthService>(
+    return Consumer<GeneralAuthService>(
       builder: (context, authService, _) {
         if (authService.isLoading) {
           return const Scaffold(
@@ -57,11 +58,15 @@ class AuthWrapper extends StatelessWidget {
           );
         }
         
-        if (authService.isAuthenticated) {
-          return const HomeScreen();
+        if (authService.isSuperAdmin) {
+          return const SuperAdminDashboardScreen();
         }
         
-        return const AdminLoginScreen();
+        if (authService.isSupplier) {
+          return const SupplierDashboardScreen();
+        }
+        
+        return const GeneralLoginScreen();
       },
     );
   }
