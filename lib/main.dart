@@ -5,7 +5,7 @@ import 'firebase_options.dart';
 import 'auth/general_auth_service.dart';
 import 'screens/general_login_screen.dart';
 import 'screens/home_screen.dart';
-import 'supplier_panel/screens/supplier_dashboard_screen.dart';
+import 'supplier_panel/features/dashboard/presentation/pages/supplier_dashboard_wrapper.dart';
 import 'utils/toast_helper.dart';
 
 void main() async {

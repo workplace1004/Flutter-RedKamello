@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to get current user's provider ID
+    function getProviderId() {
+      // Get provider ID from auth token or user document
+      // This assumes providerId is stored in the auth token custom claims
+      // or in a user document
+      return request.auth.token.providerId != null 
+        ? request.auth.token.providerId 
+        : get(/databases/$(database)/documents/users/$(request.auth.uid)).data.providerId;
+    }
+    
+    // Providers collection
+    match /providers/{providerId} {
+      // Provider can only read/update their own document
+      allow read: if isAuthenticated() && 
+                     (request.auth.uid == providerId || 
+                      resource.data.email == request.auth.token.email);
+      
+      allow update: if isAuthenticated() && 
+                       (request.auth.uid == providerId || 
+                        resource.data.email == request.auth.token.email) &&
+                       // Can only update specific fields
+                       request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['isOpen', 'fcmToken', 'fcmTokenUpdatedAt', 'updatedAt']);
+      
+      allow create: if false; // Providers cannot create themselves
+      allow delete: if false; // Providers cannot delete themselves
+    }
+    
+    // Orders collection
+    match /orders/{orderId} {
+      // Provider can only read/update their own orders
+      allow read: if isAuthenticated() && 
+                     resource.data.providerId == getProviderId();
+      
+      allow update: if isAuthenticated() && 
+                       resource.data.providerId == getProviderId() &&
+                       // Can only update status and related fields
+                       request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['status', 'updatedAt']) &&
+                       // Validate status transition (enforced in app, but extra security)
+                       isValidStatusTransition(resource.data.status, request.resource.data.status);
+      
+      allow create: if false; // Providers cannot create orders
+      allow delete: if false; // Providers cannot delete orders
+      
+      // Order status history subcollection
+      match /order_status_history/{historyId} {
+        allow read: if isAuthenticated() && 
+                       get(/databases/$(database)/documents/orders/$(orderId)).data.providerId == getProviderId();
+        
+        allow create: if isAuthenticated() && 
+                         get(/databases/$(database)/documents/orders/$(orderId)).data.providerId == getProviderId();
+        
+        allow update, delete: if false;
+      }
+    }
+    
+    // Provider products collection
+    match /provider_products/{productId} {
+      // Provider can only read/update their own products
+      allow read: if isAuthenticated() && 
+                     resource.data.providerId == getProviderId();
+      
+      allow update: if isAuthenticated() && 
+                       resource.data.providerId == getProviderId() &&
+                       // Can only update stock and availability
+                       request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['stock', 'isAvailable', 'updatedAt']) &&
+                       // Prevent negative stock
+                       request.resource.data.stock >= 0;
+      
+      allow create: if false; // Providers cannot create products
+      allow delete: if false; // Providers cannot delete products
+    }
+    
+    // Global products collection - providers can only read
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Providers cannot modify global products
+    }
+    
+    // Helper function to validate status transitions
+    function isValidStatusTransition(currentStatus, newStatus) {
+      // Allow: pending -> preparing -> ready -> delivered
+      return (currentStatus == 'pending' && newStatus == 'preparing') ||
+             (currentStatus == 'preparing' && newStatus == 'ready') ||
+             (currentStatus == 'ready' && newStatus == 'delivered');
+    }
+  }
+}
+

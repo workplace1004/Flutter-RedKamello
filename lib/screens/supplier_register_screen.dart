@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../utils/toast_helper.dart';
+import '../auth/general_auth_service.dart';
 
 class SupplierRegisterScreen extends StatefulWidget {
   const SupplierRegisterScreen({super.key});
@@ -87,13 +90,76 @@ class _SupplierRegisterScreenState extends State<SupplierRegisterScreen> {
       // Remove null values
       providerData.removeWhere((key, value) => value == null);
 
-      await FirebaseFirestore.instance
+      // Create provider document in Firestore
+      final providerDocRef = await FirebaseFirestore.instance
           .collection('providers')
           .add(providerData);
 
+      // After successful registration, the user is already signed in from createUserWithEmailAndPassword
+      // So we just need to set up the auth state
       if (mounted) {
-        ToastHelper.showSuccess('Registro exitoso. Ahora puede iniciar sesión.');
-        Navigator.of(context).pop();
+        try {
+          final authService = Provider.of<GeneralAuthService>(context, listen: false);
+          final currentUser = FirebaseAuth.instance.currentUser;
+          
+          if (currentUser != null) {
+            // User is already signed in, just set up the auth state
+            // Load provider data
+            final providerDoc = await FirebaseFirestore.instance
+                .collection('providers')
+                .doc(providerDocRef.id)
+                .get();
+            
+            if (providerDoc.exists) {
+              // Store session info
+              final token = await currentUser.getIdToken();
+              final storage = const FlutterSecureStorage();
+              if (token != null) {
+                await storage.write(key: 'auth_token', value: token);
+              }
+              await storage.write(key: 'provider_id', value: providerDocRef.id);
+              await storage.write(key: 'user_type', value: 'supplier');
+              
+              // Small delay to ensure Firestore indexing (if needed)
+              await Future.delayed(const Duration(milliseconds: 500));
+              
+              // Call login to set up auth state properly
+              // This will query the providers collection and set up the auth service
+              try {
+                final loginSuccess = await authService.login(email, password);
+                
+                if (loginSuccess && mounted) {
+                  ToastHelper.showSuccess('Registro exitoso. Bienvenido!');
+                  // Navigation will be handled by AuthWrapper in main.dart
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                } else {
+                  if (mounted) {
+                    ToastHelper.showSuccess('Registro exitoso. Por favor inicie sesión.');
+                    Navigator.of(context).pop();
+                  }
+                }
+              } catch (loginError) {
+                debugPrint('Login after registration error: $loginError');
+                // Even if login fails, we've stored the session, so try to refresh auth state
+                // The AuthWrapper should handle this on next build
+                if (mounted) {
+                  ToastHelper.showSuccess('Registro exitoso. Bienvenido!');
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                }
+              }
+            } else {
+              throw Exception('Error al cargar datos del proveedor');
+            }
+          } else {
+            throw Exception('Error: Usuario no autenticado después del registro');
+          }
+        } catch (setupError) {
+          debugPrint('Error setting up auth state after registration: $setupError');
+          if (mounted) {
+            ToastHelper.showSuccess('Registro exitoso. Por favor inicie sesión.');
+            Navigator.of(context).pop();
+          }
+        }
       }
     } catch (e) {
       if (mounted) {

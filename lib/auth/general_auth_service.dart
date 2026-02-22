@@ -3,7 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../supplier_panel/models/supplier_provider_model.dart';
+import '../supplier_panel/core/models/provider_model.dart';
 
 enum UserType { superAdmin, supplier, none }
 

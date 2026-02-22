@@ -1,0 +1,348 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/models/order_model.dart';
+import '../../../../core/providers/auth_providers.dart';
+import '../../../../core/providers/order_providers.dart';
+
+/// Order detail page showing full order information
+class OrderDetailPage extends ConsumerStatefulWidget {
+  final String orderId;
+
+  const OrderDetailPage({
+    super.key,
+    required this.orderId,
+  });
+
+  @override
+  ConsumerState<OrderDetailPage> createState() => _OrderDetailPageState();
+}
+
+class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
+  Future<Order?>? _orderFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOrder();
+  }
+
+  void _loadOrder() {
+    setState(() {
+      _orderFuture = ref.read(orderRepositoryProvider).getOrderById(widget.orderId);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final authState = ref.watch(authControllerProvider);
+    final providerId = authState.providerId;
+
+    if (providerId == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Detalle del Pedido'),
+      ),
+      body: FutureBuilder<Order?>(
+        future: _orderFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError || snapshot.data == null) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Error al cargar el pedido',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final order = snapshot.data!;
+          return _buildOrderDetail(context, order);
+        },
+      ),
+    );
+  }
+
+  Widget _buildOrderDetail(BuildContext context, Order order) {
+    final currencyFormat = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Customer Info Card
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.person, color: Colors.blue),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Cliente',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    order.customerName,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(Icons.phone, size: 20, color: Colors.grey),
+                      const SizedBox(width: 8),
+                      Text(
+                        order.customerPhone,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                      const Spacer(),
+                      ElevatedButton.icon(
+                        onPressed: () => _makePhoneCall(order.customerPhone),
+                        icon: const Icon(Icons.phone),
+                        label: const Text('Llamar'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Order Info Card
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.receipt, color: Colors.blue),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Información del Pedido',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _buildInfoRow('Estado', order.statusDisplayName, _getStatusColor(order.status)),
+                  const Divider(),
+                  _buildInfoRow('Total', currencyFormat.format(order.total)),
+                  const Divider(),
+                  _buildInfoRow('Fecha', dateFormat.format(order.createdAt)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Products Card (Placeholder)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.shopping_cart, color: Colors.blue),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Productos',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Lista de productos (próximamente)'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // Action Button
+          _buildActionButton(context, order),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(String label, String value, [Color? valueColor]) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 16,
+              color: Colors.grey,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: valueColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButton(BuildContext context, Order order) {
+    final nextStatus = _getNextStatus(order.status);
+    final buttonText = _getButtonText(order.status);
+    
+    if (nextStatus == null) {
+      return const SizedBox.shrink();
+    }
+
+    final buttonColor = _getStatusColor(nextStatus);
+
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: () => _updateStatus(context, order.id, nextStatus),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: buttonColor,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 16),
+        ),
+        child: Text(
+          buttonText,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+
+  OrderStatus? _getNextStatus(OrderStatus current) {
+    switch (current) {
+      case OrderStatus.pending:
+        return OrderStatus.preparing;
+      case OrderStatus.preparing:
+        return OrderStatus.ready;
+      case OrderStatus.ready:
+        return OrderStatus.delivered;
+      default:
+        return null;
+    }
+  }
+
+  String _getButtonText(OrderStatus current) {
+    switch (current) {
+      case OrderStatus.pending:
+        return 'Iniciar Preparación';
+      case OrderStatus.preparing:
+        return 'Marcar como Listo';
+      case OrderStatus.ready:
+        return 'Marcar como Entregado';
+      default:
+        return '';
+    }
+  }
+
+  Color _getStatusColor(OrderStatus status) {
+    switch (status) {
+      case OrderStatus.pending:
+        return Colors.orange;
+      case OrderStatus.preparing:
+        return Colors.blue;
+      case OrderStatus.ready:
+        return Colors.green;
+      case OrderStatus.delivered:
+        return Colors.grey;
+      case OrderStatus.cancelled:
+        return Colors.red;
+    }
+  }
+
+  Future<void> _updateStatus(
+    BuildContext context,
+    String orderId,
+    OrderStatus newStatus,
+  ) async {
+    try {
+      final repository = ref.read(orderRepositoryProvider);
+      await repository.updateOrderStatus(orderId, newStatus);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Estado actualizado correctamente'),
+            backgroundColor: Colors.green,
+          ),
+        );
+
+        // Refresh the page
+        _loadOrder();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _makePhoneCall(String phoneNumber) async {
+    final uri = Uri.parse('tel:$phoneNumber');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo realizar la llamada'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+}
