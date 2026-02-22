@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../auth/general_auth_service.dart';
 import '../utils/toast_helper.dart';
+import 'supplier_register_screen.dart';
 
 class GeneralLoginScreen extends StatefulWidget {
   const GeneralLoginScreen({super.key});
@@ -154,6 +155,17 @@ class _GeneralLoginScreenState extends State<GeneralLoginScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Text('Iniciar Sesión'),
+                  ),
+                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => const SupplierRegisterScreen(),
+                        ),
+                      );
+                    },
+                    child: const Text('¿No tiene cuenta? Registrarse como Proveedor'),
                   ),
                 ],
               ),

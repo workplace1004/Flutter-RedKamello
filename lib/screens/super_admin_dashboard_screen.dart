@@ -665,24 +665,40 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               child: StreamBuilder<QuerySnapshot>(
                 stream: FirebaseFirestore.instance
                     .collection('orders')
-                    .where('status', isEqualTo: 'delivered')
-                    .orderBy('createdAt', descending: true)
-                    .limit(100)
                     .snapshots(),
                 builder: (context, snapshot) {
-                  if (!snapshot.hasData) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  final orders = snapshot.data!.docs;
-                  
+                  if (snapshot.hasError) {
+                    return _buildEmptyState(
+                      Icons.error_outline,
+                      'Error al cargar datos',
+                    );
+                  }
+
+                  if (!snapshot.hasData) {
+                    return _buildEmptyState(
+                      Icons.trending_up_outlined,
+                      'No hay datos disponibles',
+                    );
+                  }
+
+                  // Filter delivered orders in memory
+                  final allOrders = snapshot.data!.docs;
+                  final orders = allOrders.where((doc) {
+                    final data = doc.data() as Map;
+                    return (data['status'] as String?) == 'delivered';
+                  }).toList();
+
                   if (orders.isEmpty) {
                     return _buildEmptyState(
                       Icons.trending_up_outlined,
                       'No hay pedidos entregados disponibles',
                     );
                   }
-                  
+
                   final now = DateTime.now();
                   final dailyRevenue = <int, double>{};
 
