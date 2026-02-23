@@ -13,10 +13,10 @@ class ProductsManagementScreen extends StatefulWidget {
   const ProductsManagementScreen({super.key});
 
   @override
-  State<ProductsManagementScreen> createState() => _ProductsManagementScreenState();
+  State<ProductsManagementScreen> createState() => ProductsManagementScreenState();
 }
 
-class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
+class ProductsManagementScreenState extends State<ProductsManagementScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   String _selectedCategory = 'Todas';
@@ -29,12 +29,7 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Gestión de Productos'),
-        elevation: 0,
-      ),
-      body: Column(
+    return Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -169,7 +164,7 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
                 }
 
                 return ListView.builder(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), // Extra bottom padding for navigation bar
                   itemCount: products.length,
                   itemBuilder: (context, index) {
                     final product = products[index];
@@ -317,12 +312,11 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
             ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddProductDialog(context),
-        child: const Icon(Icons.add),
-      ),
-    );
+      );
+  }
+
+  void showAddDialog() {
+    _showAddProductDialog(context);
   }
 
   Future<void> _showAddProductDialog(BuildContext context) async {
@@ -358,25 +352,31 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Agregar Producto'),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Nombre *',
-                      border: OutlineInputBorder(),
+          contentPadding: const EdgeInsets.fromLTRB(24.0, 20.0, 24.0, 24.0),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Nombre *',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'El nombre es requerido';
+                        }
+                        return null;
+                      },
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'El nombre es requerido';
-                      }
-                      return null;
-                    },
-                  ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: skuController,
@@ -391,13 +391,15 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: categoryController,
-                    decoration: const InputDecoration(
-                      labelText: 'Categoría *',
-                      border: OutlineInputBorder(),
-                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: categoryController,
+                      decoration: const InputDecoration(
+                        labelText: 'Categoría *',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                      ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
                         return 'La categoría es requerida';
@@ -405,22 +407,26 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: descriptionController,
-                    decoration: const InputDecoration(
-                      labelText: 'Descripción',
-                      border: OutlineInputBorder(),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: descriptionController,
+                      decoration: const InputDecoration(
+                        labelText: 'Descripción',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                      ),
+                      maxLines: 2,
                     ),
-                    maxLines: 2,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: priceController,
-                    decoration: const InputDecoration(
-                      labelText: 'Precio *',
-                      border: OutlineInputBorder(),
-                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: priceController,
+                      decoration: const InputDecoration(
+                        labelText: 'Precio *',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                      ),
                     keyboardType: TextInputType.numberWithOptions(decimal: true),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
@@ -433,13 +439,15 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: stockController,
-                    decoration: const InputDecoration(
-                      labelText: 'Stock *',
-                      border: OutlineInputBorder(),
-                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: stockController,
+                      decoration: const InputDecoration(
+                        labelText: 'Stock *',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                      ),
                     keyboardType: TextInputType.number,
                     validator: (value) {
                       if (value == null || value.isEmpty) {
@@ -452,118 +460,122 @@ class _ProductsManagementScreenState extends State<ProductsManagementScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Imagen del Producto',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (selectedImage != null)
-                    Container(
-                      height: 150,
-                      width: double.infinity,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.grey.shade300),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Imagen del Producto',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.file(
-                          File(selectedImage!.path),
-                          fit: BoxFit.cover,
+                    ),
+                    const SizedBox(height: 8),
+                    if (selectedImage != null)
+                      Container(
+                        height: 150,
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.file(
+                            File(selectedImage!.path),
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final source = await ImageUploadHelper.showImageSourceDialog(context);
-                      if (source != null) {
-                        final image = await ImageUploadHelper.pickImage(source: source);
-                        if (image != null) {
-                          setDialogState(() {
-                            selectedImage = image;
-                          });
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final source = await ImageUploadHelper.showImageSourceDialog(context);
+                        if (source != null) {
+                          final image = await ImageUploadHelper.pickImage(source: source);
+                          if (image != null) {
+                            setDialogState(() {
+                              selectedImage = image;
+                            });
+                          }
                         }
-                      }
-                    },
-                    icon: const Icon(Icons.image),
-                    label: Text(selectedImage == null
-                        ? 'Seleccionar Imagen'
-                        : 'Cambiar Imagen'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      minimumSize: const Size(double.infinity, 48),
-                    ),
-                  ),
-                  if (selectedImage != null)
-                    TextButton.icon(
-                      onPressed: () {
-                        setDialogState(() {
-                          selectedImage = null;
-                        });
                       },
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                      label: const Text(
-                        'Eliminar Imagen',
-                        style: TextStyle(color: Colors.red),
+                      icon: const Icon(Icons.image),
+                      label: Text(selectedImage == null
+                          ? 'Seleccionar Imagen'
+                          : 'Cambiar Imagen'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        minimumSize: const Size(double.infinity, 48),
                       ),
                     ),
-                  const SizedBox(height: 12),
-                  if (providers.isNotEmpty)
-                    DropdownButtonFormField<String>(
-                      value: selectedProviderId,
-                      decoration: const InputDecoration(
-                        labelText: 'Proveedor',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: [
-                        const DropdownMenuItem<String>(
-                          value: null,
-                          child: Text('Sin proveedor'),
+                    if (selectedImage != null)
+                      TextButton.icon(
+                        onPressed: () {
+                          setDialogState(() {
+                            selectedImage = null;
+                          });
+                        },
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        label: const Text(
+                          'Eliminar Imagen',
+                          style: TextStyle(color: Colors.red),
                         ),
-                        ...providers.map((provider) => DropdownMenuItem<String>(
-                              value: provider['id'] as String,
-                              child: Text(provider['name'] as String),
-                            )),
+                      ),
+                    const SizedBox(height: 12),
+                    if (providers.isNotEmpty)
+                      DropdownButtonFormField<String>(
+                        value: selectedProviderId,
+                        decoration: const InputDecoration(
+                          labelText: 'Proveedor',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String>(
+                            value: null,
+                            child: Text('Sin proveedor'),
+                          ),
+                          ...providers.map((provider) => DropdownMenuItem<String>(
+                                value: provider['id'] as String,
+                                child: Text(provider['name'] as String),
+                              )),
+                        ],
+                        onChanged: (value) {
+                          setDialogState(() {
+                            selectedProviderId = value;
+                          });
+                        },
+                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: isAvailable,
+                          onChanged: (value) {
+                            setDialogState(() {
+                              isAvailable = value ?? true;
+                            });
+                          },
+                        ),
+                        const Text('Disponible'),
                       ],
-                      onChanged: (value) {
-                        setDialogState(() {
-                          selectedProviderId = value;
-                        });
-                      },
                     ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Checkbox(
-                        value: isAvailable,
-                        onChanged: (value) {
-                          setDialogState(() {
-                            isAvailable = value ?? true;
-                          });
-                        },
-                      ),
-                      const Text('Disponible'),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Checkbox(
-                        value: isActive,
-                        onChanged: (value) {
-                          setDialogState(() {
-                            isActive = value ?? true;
-                          });
-                        },
-                      ),
-                      const Text('Activo'),
-                    ],
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: isActive,
+                          onChanged: (value) {
+                            setDialogState(() {
+                              isActive = value ?? true;
+                            });
+                          },
+                        ),
+                        const Text('Activo'),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

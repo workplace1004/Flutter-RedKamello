@@ -29,8 +29,15 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
   }
 
   void _loadOrder() {
+    final authState = ref.read(authControllerProvider);
+    final providerId = authState.providerId;
+    
+    if (providerId == null) {
+      return;
+    }
+    
     setState(() {
-      _orderFuture = ref.read(orderRepositoryProvider).getOrderById(widget.orderId);
+      _orderFuture = ref.read(orderRepositoryProvider).getOrderById(widget.orderId, providerId);
     });
   }
 
@@ -304,8 +311,15 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     OrderStatus newStatus,
   ) async {
     try {
+      final authState = ref.read(authControllerProvider);
+      final providerId = authState.providerId;
+      
+      if (providerId == null) {
+        throw Exception('Provider ID not found');
+      }
+      
       final repository = ref.read(orderRepositoryProvider);
-      await repository.updateOrderStatus(orderId, newStatus);
+      await repository.updateOrderStatus(orderId, newStatus, providerId);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

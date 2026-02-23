@@ -27,7 +27,9 @@ class StockRepository {
   }
 
   /// Increment stock
-  Future<void> incrementStock(String productId) async {
+  /// 
+  /// Security: Verifies product belongs to the specified provider
+  Future<void> incrementStock(String productId, String providerId) async {
     try {
       await _firestore.runTransaction((transaction) async {
         final productRef =
@@ -38,7 +40,14 @@ class StockRepository {
           throw Exception('Product not found');
         }
 
-        final currentStock = (productDoc.data()!['stock'] ?? 0) as int;
+        final productData = productDoc.data()!;
+        
+        // Security check: verify product belongs to this provider
+        if (productData['providerId'] != providerId) {
+          throw Exception('Unauthorized: Product does not belong to this provider');
+        }
+
+        final currentStock = (productData['stock'] ?? 0) as int;
         final newStock = currentStock + 1;
 
         transaction.update(productRef, {
@@ -56,7 +65,9 @@ class StockRepository {
   }
 
   /// Decrement stock
-  Future<void> decrementStock(String productId) async {
+  /// 
+  /// Security: Verifies product belongs to the specified provider
+  Future<void> decrementStock(String productId, String providerId) async {
     try {
       await _firestore.runTransaction((transaction) async {
         final productRef =
@@ -67,7 +78,14 @@ class StockRepository {
           throw Exception('Product not found');
         }
 
-        final currentStock = (productDoc.data()!['stock'] ?? 0) as int;
+        final productData = productDoc.data()!;
+        
+        // Security check: verify product belongs to this provider
+        if (productData['providerId'] != providerId) {
+          throw Exception('Unauthorized: Product does not belong to this provider');
+        }
+
+        final currentStock = (productData['stock'] ?? 0) as int;
 
         if (currentStock <= 0) {
           throw Exception('Stock cannot be negative');
@@ -90,8 +108,25 @@ class StockRepository {
   }
 
   /// Toggle product availability
-  Future<void> toggleAvailability(String productId, bool value) async {
+  /// 
+  /// Security: Verifies product belongs to the specified provider
+  Future<void> toggleAvailability(String productId, bool value, String providerId) async {
     try {
+      // First verify product belongs to provider
+      final productDoc = await _firestore
+          .collection('provider_products')
+          .doc(productId)
+          .get();
+      
+      if (!productDoc.exists) {
+        throw Exception('Product not found');
+      }
+      
+      final productData = productDoc.data()!;
+      if (productData['providerId'] != providerId) {
+        throw Exception('Unauthorized: Product does not belong to this provider');
+      }
+      
       await _firestore.collection('provider_products').doc(productId).update({
         'isAvailable': value,
         'updatedAt': FieldValue.serverTimestamp(),

@@ -12,10 +12,12 @@ class AllOrdersScreen extends StatefulWidget {
 
 class _AllOrdersScreenState extends State<AllOrdersScreen> {
   final OrderRepository _orderRepository = OrderRepository();
+  final TextEditingController _searchController = TextEditingController();
 
   String? _selectedProviderId;
   String? _selectedZone;
   EstadoPedido? _selectedStatus;
+  String _searchQuery = '';
 
   List<String> _providerIds = [];
   List<String> _zones = [];
@@ -25,6 +27,12 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
   void initState() {
     super.initState();
     _loadFilterOptions();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadFilterOptions() async {
@@ -52,25 +60,59 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Todos los Pedidos'),
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: _showFilterDialog,
-            tooltip: 'Filtros',
-          ),
-          if (_hasActiveFilters())
-            IconButton(
-              icon: const Icon(Icons.clear),
-              onPressed: _clearFilters,
-              tooltip: 'Limpiar filtros',
-            ),
-        ],
-      ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: 'Buscar pedidos...',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onChanged: (value) {
+                      setState(() => _searchQuery = value.toLowerCase());
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: const Icon(Icons.filter_list),
+                  onPressed: _showFilterDialog,
+                  tooltip: 'Filtros',
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.grey[200],
+                    padding: const EdgeInsets.all(16),
+                  ),
+                ),
+                if (_hasActiveFilters())
+                  IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: _clearFilters,
+                    tooltip: 'Limpiar filtros',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.blue[100],
+                      padding: const EdgeInsets.all(16),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           if (_hasActiveFilters()) _buildActiveFiltersChips(),
           Expanded(
             child: StreamBuilder<List<Pedido>>(
@@ -120,7 +162,35 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
                   );
                 }
 
-                final orders = snapshot.data!;
+                final allOrders = snapshot.data!;
+                // Filter orders by search query
+                final orders = allOrders.where((order) {
+                  if (_searchQuery.isEmpty) return true;
+                  final query = _searchQuery.toLowerCase();
+                  return order.nombreCliente.toLowerCase().contains(query) ||
+                      order.nombreProveedor.toLowerCase().contains(query) ||
+                      order.id.toLowerCase().contains(query) ||
+                      order.telefonoCliente.toLowerCase().contains(query) ||
+                      (order.zonaEntrega?.toLowerCase().contains(query) ?? false);
+                }).toList();
+
+                // Check if filtered orders are empty
+                if (orders.isEmpty && _searchQuery.isNotEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.search_off, size: 64, color: Colors.grey),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'No se encontraron pedidos',
+                          style: TextStyle(fontSize: 16, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                
                 final currencyFormat = NumberFormat.currency(
                   symbol: '\$',
                   decimalDigits: 2,
@@ -130,7 +200,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
                 return RefreshIndicator(
                   onRefresh: _loadFilterOptions,
                   child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), // Extra bottom padding for navigation bar
                     itemCount: orders.length,
                     itemBuilder: (context, index) {
                       final order = orders[index];

@@ -12,10 +12,10 @@ class ProvidersManagementScreen extends StatefulWidget {
   const ProvidersManagementScreen({super.key});
 
   @override
-  State<ProvidersManagementScreen> createState() => _ProvidersManagementScreenState();
+  State<ProvidersManagementScreen> createState() => ProvidersManagementScreenState();
 }
 
-class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
+class ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -27,12 +27,7 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Gestión de Proveedores'),
-        elevation: 0,
-      ),
-      body: Column(
+    return Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -117,7 +112,7 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                 }
 
                 return ListView.builder(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), // Extra bottom padding for navigation bar
                   itemCount: providers.length,
                   itemBuilder: (context, index) {
                     final provider = providers[index];
@@ -274,12 +269,11 @@ class _ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
             ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddProviderDialog(context),
-        child: const Icon(Icons.add),
-      ),
-    );
+      );
+  }
+
+  void showAddDialog() {
+    _showAddProviderDialog(context);
   }
 
   Future<void> _showAddProviderDialog(BuildContext context) async {

@@ -55,10 +55,19 @@ class OrderRepository {
   }
 
   /// Get order by ID
-  Future<models.Order?> getOrderById(String orderId) async {
+  /// 
+  /// Verifies that the order belongs to the specified provider
+  /// Returns null if order doesn't exist or doesn't belong to provider
+  Future<models.Order?> getOrderById(String orderId, String providerId) async {
     try {
       final doc = await _firestore.collection('orders').doc(orderId).get();
       if (doc.exists) {
+        final data = doc.data()!;
+        // Security check: verify order belongs to this provider
+        if (data['providerId'] != providerId) {
+          Logger.warning('Attempted to access order $orderId from different provider');
+          return null;
+        }
         return models.Order.fromFirestore(doc);
       }
       return null;
@@ -76,9 +85,12 @@ class OrderRepository {
   /// - ready -> delivered
   /// 
   /// Prevents skipping states and going backwards
+  /// 
+  /// Security: Verifies order belongs to the specified provider
   Future<void> updateOrderStatus(
     String orderId,
     models.OrderStatus newStatus,
+    String providerId,
   ) async {
     try {
       await _firestore.runTransaction((transaction) async {
@@ -91,6 +103,12 @@ class OrderRepository {
         }
 
         final currentData = orderDoc.data()!;
+        
+        // Security check: verify order belongs to this provider
+        if (currentData['providerId'] != providerId) {
+          throw Exception('Unauthorized: Order does not belong to this provider');
+        }
+        
         final currentStatusStr = currentData['status'] as String? ?? 'pending';
         final currentStatus = _parseStatus(currentStatusStr);
 

@@ -19,12 +19,16 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
-  final List<Widget> _screens = [
+  final GlobalKey<ProvidersManagementScreenState> _providersScreenKey = GlobalKey();
+  final GlobalKey<ProductsManagementScreenState> _productsScreenKey = GlobalKey();
+  final GlobalKey<MasterProductCatalogScreenState> _masterProductScreenKey = GlobalKey();
+
+  List<Widget> get _screens => [
     const SuperAdminDashboardScreen(),
-    const ProvidersManagementScreen(),
-    const ProductsManagementScreen(),
+    ProvidersManagementScreen(key: _providersScreenKey),
+    ProductsManagementScreen(key: _productsScreenKey),
     const AllOrdersScreen(),
-    const MasterProductCatalogScreen(),
+    MasterProductCatalogScreen(key: _masterProductScreenKey),
     const BusinessConfigurationScreen(),
   ];
 
@@ -59,11 +63,68 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  String _getAppBarTitle() {
+    switch (_selectedIndex) {
+      case 0:
+        return 'Dashboard';
+      case 1:
+        return 'Gestión de Proveedores';
+      case 2:
+        return 'Gestión de Productos';
+      case 3:
+        return 'Todos los Pedidos';
+      case 4:
+        return 'Catálogo de Productos';
+      case 5:
+        return 'Configuración de Negocio';
+      default:
+        return 'Dashboard';
+    }
+  }
+
+  Widget? _getFloatingActionButton() {
+    switch (_selectedIndex) {
+      case 1: // Providers Management
+        return FloatingActionButton(
+          onPressed: () {
+            final providersScreenState = _providersScreenKey.currentState;
+            if (providersScreenState != null) {
+              providersScreenState.showAddDialog();
+            }
+          },
+          child: const Icon(Icons.add),
+        );
+      case 2: // Products Management
+        return FloatingActionButton(
+          onPressed: () {
+            final productsScreenState = _productsScreenKey.currentState;
+            if (productsScreenState != null) {
+              productsScreenState.showAddDialog();
+            }
+          },
+          child: const Icon(Icons.add),
+        );
+      case 4: // Master Product Catalog
+        return FloatingActionButton(
+          onPressed: () {
+            final masterProductScreenState = _masterProductScreenKey.currentState;
+            if (masterProductScreenState != null) {
+              masterProductScreenState.showAddDialog();
+            }
+          },
+          child: const Icon(Icons.add),
+        );
+      default:
+        return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Super Admin'),
+        title: Text(_getAppBarTitle()),
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
@@ -74,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: _screens[_selectedIndex],
       extendBody: true,
+      floatingActionButton: _getFloatingActionButton(),
       bottomNavigationBar: SafeArea(
         top: false,
         bottom: false,

@@ -91,7 +91,12 @@ class _ProductStockCard extends ConsumerWidget {
                   value: product.isAvailable,
                   onChanged: (value) async {
                     try {
-                      await repository.toggleAvailability(product.id, value);
+                      final authState = ref.read(authControllerProvider);
+                      final providerId = authState.providerId;
+                      if (providerId == null) {
+                        throw Exception('Provider ID not found');
+                      }
+                      await repository.toggleAvailability(product.id, value, providerId);
                     } catch (e) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -112,7 +117,12 @@ class _ProductStockCard extends ConsumerWidget {
                   onPressed: product.stock > 0
                       ? () async {
                           try {
-                            await repository.decrementStock(product.id);
+                            final authState = ref.read(authControllerProvider);
+                            final providerId = authState.providerId;
+                            if (providerId == null) {
+                              throw Exception('Provider ID not found');
+                            }
+                            await repository.decrementStock(product.id, providerId);
                           } catch (e) {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -139,7 +149,12 @@ class _ProductStockCard extends ConsumerWidget {
                 IconButton(
                   onPressed: () async {
                     try {
-                      await repository.incrementStock(product.id);
+                      final authState = ref.read(authControllerProvider);
+                      final providerId = authState.providerId;
+                      if (providerId == null) {
+                        throw Exception('Provider ID not found');
+                      }
+                      await repository.incrementStock(product.id, providerId);
                     } catch (e) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(

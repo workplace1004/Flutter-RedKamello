@@ -12,10 +12,10 @@ class MasterProductCatalogScreen extends StatefulWidget {
 
   @override
   State<MasterProductCatalogScreen> createState() =>
-      _MasterProductCatalogScreenState();
+      MasterProductCatalogScreenState();
 }
 
-class _MasterProductCatalogScreenState
+class MasterProductCatalogScreenState
     extends State<MasterProductCatalogScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -29,12 +29,7 @@ class _MasterProductCatalogScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Catálogo Maestro de Productos'),
-        elevation: 0,
-      ),
-      body: Column(
+    return Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -176,7 +171,7 @@ class _MasterProductCatalogScreenState
                 }
 
                 return ListView.builder(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), // Extra bottom padding for navigation bar
                   itemCount: products.length,
                   itemBuilder: (context, index) {
                     final doc = products[index];
@@ -287,12 +282,11 @@ class _MasterProductCatalogScreenState
             ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddMasterProductDialog(context),
-        child: const Icon(Icons.add),
-      ),
-    );
+      );
+  }
+
+  void showAddDialog() {
+    _showAddMasterProductDialog(context);
   }
 
   bool _isValidUrl(String url) {
