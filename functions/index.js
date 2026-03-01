@@ -1,5 +1,5 @@
-const functions = require('firebase-functions');
 const { onRequest } = require('firebase-functions/v2/https');
+const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
 const https = require('https');
@@ -130,10 +130,10 @@ function htmlPage(title, message) {
 }
 
 /**
- * Cloud Function: Send push notification when new order is created
- * 
+ * Cloud Function (v2): Send push notification when new order is created
+ *
  * Trigger: onCreate on orders collection
- * 
+ *
  * Logic:
  * - Get providerId from order
  * - Fetch provider document
@@ -141,11 +141,11 @@ function htmlPage(title, message) {
  * - Send high priority push notification with sound
  * - Include orderId in payload
  */
-exports.onOrderCreated = functions.firestore
-  .document('orders/{orderId}')
-  .onCreate(async (snapshot, context) => {
-    const orderData = snapshot.data();
-    const orderId = context.params.orderId;
+exports.onOrderCreated = onDocumentCreated('orders/{orderId}', async (event) => {
+  const snapshot = event.data;
+  if (!snapshot) return null;
+  const orderData = snapshot.data();
+  const orderId = event.params.orderId;
     const providerId = orderData.providerId;
 
     if (!providerId) {
@@ -211,5 +211,6 @@ exports.onOrderCreated = functions.firestore
       console.error('Error sending notification:', error);
       return null;
     }
-  });
+  }
+);
 
