@@ -43,3 +43,25 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+# Uncomment to avoid committing keys (use CI/env for production):
+# **/google-services.json
+# **/GoogleService-Info.plist
+
+# Environment and secrets (never commit keys or client secrets)
+.env
+.env.*
+!.env.example
+*.local
+# Firebase service account keys
+*service*account*.json
+*firebase*admin*.json
+
+# Functions
+functions/node_modules/
+functions/.runtimeconfig.json

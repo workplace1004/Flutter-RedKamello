@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/auth_providers.dart';
 import '../../../../core/providers/provider_providers.dart';
+import '../widgets/store_connection_widget.dart';
 
 /// Settings page for store configuration
 class SettingsPage extends ConsumerStatefulWidget {
@@ -46,6 +47,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const StoreConnectionWidget(),
+        const SizedBox(height: 16),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
