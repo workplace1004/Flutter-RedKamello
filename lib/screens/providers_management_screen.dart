@@ -25,6 +25,19 @@ class ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
     super.dispose();
   }
 
+  Widget _buildRefreshableScroll({required Widget child}) {
+    return RefreshIndicator(
+      onRefresh: () async => setState(() {}),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.6,
+          child: child,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -62,27 +75,33 @@ class ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                  return _buildRefreshableScroll(
+                    child: const Center(child: CircularProgressIndicator()),
+                  );
                 }
 
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Text('Error: ${snapshot.error}'),
+                  return _buildRefreshableScroll(
+                    child: Center(
+                      child: Text('Error: ${snapshot.error}'),
+                    ),
                   );
                 }
 
                 if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.store_outlined, size: 64, color: Colors.grey),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No hay proveedores registrados',
-                          style: TextStyle(fontSize: 16, color: Colors.grey),
-                        ),
-                      ],
+                  return _buildRefreshableScroll(
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.store_outlined, size: 64, color: Colors.grey),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'No hay proveedores registrados',
+                            style: TextStyle(fontSize: 16, color: Colors.grey),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -96,22 +115,26 @@ class ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                     .toList();
 
                 if (providers.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.search_off, size: 64, color: Colors.grey),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No se encontraron proveedores',
-                          style: TextStyle(fontSize: 16, color: Colors.grey),
-                        ),
-                      ],
+                  return _buildRefreshableScroll(
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.search_off, size: 64, color: Colors.grey),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'No se encontraron proveedores',
+                            style: TextStyle(fontSize: 16, color: Colors.grey),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
 
-                return ListView.builder(
+                return RefreshIndicator(
+                  onRefresh: () async => setState(() {}),
+                  child: ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), // Extra bottom padding for navigation bar
                   itemCount: providers.length,
                   itemBuilder: (context, index) {
@@ -264,6 +287,7 @@ class ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                       ),
                     );
                   },
+                ),
                 );
               },
             ),

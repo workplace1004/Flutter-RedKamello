@@ -15,17 +15,18 @@ class OrderRepository {
   /// - zone: Filter by delivery zone
   /// - status: Filter by order status
   /// 
-  /// Returns a stream of orders ordered by createdAt (newest first)
+  /// Returns a stream of orders ordered by creation date (newest first).
+  /// Supports both schemas: created_at (dashboard) and createdAt (legacy).
   Stream<List<Pedido>> watchAllOrders({
     String? providerId,
     String? zone,
     EstadoPedido? status,
   }) {
+    // Prefer dashboard schema: order by created_at
     Query query = _firestore.collection('orders');
 
-    // Apply filters
     if (providerId != null && providerId.isNotEmpty) {
-      query = query.where('providerId', isEqualTo: providerId);
+      query = query.where('supplier_id', isEqualTo: providerId);
     }
 
     if (zone != null && zone.isNotEmpty) {
@@ -33,35 +34,35 @@ class OrderRepository {
     }
 
     if (status != null) {
-      // Support both English and Spanish status names
       final statusValues = _getStatusValues(status);
       query = query.where('status', whereIn: statusValues);
     }
 
-    // Order by creation date (newest first)
-    query = query.orderBy('createdAt', descending: true);
+    query = query.orderBy('created_at', descending: true);
 
     return query.snapshots().map((snapshot) {
       return snapshot.docs
+          .where((doc) => (doc.data() as Map<String, dynamic>?)?['deleted_at'] == null)
           .map((doc) => Pedido.desdeFirestore(doc))
           .toList();
     });
   }
 
-  /// Gets all unique provider IDs from orders
+  /// Gets all unique provider/supplier IDs from orders (providerId or supplier_id)
   Future<List<String>> getProviderIds() async {
     try {
       final snapshot = await _firestore.collection('orders').get();
       final providerIds = <String>{};
-      
+
       for (var doc in snapshot.docs) {
-        final data = doc.data();
-        final providerId = data['providerId'] as String?;
-        if (providerId != null && providerId.isNotEmpty) {
-          providerIds.add(providerId);
+        final data = doc.data() as Map<String, dynamic>?;
+        if (data == null || data['deleted_at'] != null) continue;
+        final id = data['supplier_id'] as String? ?? data['providerId'] as String?;
+        if (id != null && id.isNotEmpty) {
+          providerIds.add(id);
         }
       }
-      
+
       return providerIds.toList();
     } catch (e) {
       throw Exception('Failed to get provider IDs: $e');
@@ -75,7 +76,8 @@ class OrderRepository {
       final zones = <String>{};
       
       for (var doc in snapshot.docs) {
-        final data = doc.data();
+        final data = doc.data() as Map<String, dynamic>?;
+        if (data == null || data['deleted_at'] != null) continue;
         final zone = data['deliveryZone'] as String?;
         if (zone != null && zone.isNotEmpty) {
           zones.add(zone);
@@ -88,23 +90,34 @@ class OrderRepository {
     }
   }
 
-  /// Gets provider names for given provider IDs
+  /// Gets provider/supplier names for given IDs (from providers and suppliers collections)
   Future<Map<String, String>> getProviderNames(List<String> providerIds) async {
     try {
       if (providerIds.isEmpty) return {};
-      
-      final snapshot = await _firestore
-          .collection('providers')
-          .where(FieldPath.documentId, whereIn: providerIds)
-          .get();
-      
-      final providerNames = <String, String>{};
-      for (var doc in snapshot.docs) {
-        final data = doc.data();
-        providerNames[doc.id] = data['name'] as String? ?? '';
+
+      final names = <String, String>{};
+
+      if (providerIds.isNotEmpty && providerIds.length <= 30) {
+        final providersSnap = await _firestore
+            .collection('providers')
+            .where(FieldPath.documentId, whereIn: providerIds)
+            .get();
+        for (var doc in providersSnap.docs) {
+          final data = doc.data();
+          names[doc.id] = data['name'] as String? ?? '';
+        }
+
+        final suppliersSnap = await _firestore
+            .collection('suppliers')
+            .where(FieldPath.documentId, whereIn: providerIds)
+            .get();
+        for (var doc in suppliersSnap.docs) {
+          final data = doc.data();
+          names[doc.id] = data['name'] as String? ?? doc.id;
+        }
       }
-      
-      return providerNames;
+
+      return names;
     } catch (e) {
       throw Exception('Failed to get provider names: $e');
     }

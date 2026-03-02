@@ -57,6 +57,22 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
     }
   }
 
+  Widget _buildRefreshableScroll({
+    required Future<void> Function() onRefresh,
+    required Widget child,
+  }) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.6,
+          child: child,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -123,41 +139,50 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
               ),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                  return _buildRefreshableScroll(
+                    child: const Center(child: CircularProgressIndicator()),
+                    onRefresh: _loadFilterOptions,
+                  );
                 }
 
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                        const SizedBox(height: 16),
-                        Text('Error: ${snapshot.error}'),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: () => setState(() {}),
-                          child: const Text('Reintentar'),
-                        ),
-                      ],
+                  return _buildRefreshableScroll(
+                    onRefresh: _loadFilterOptions,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                          const SizedBox(height: 16),
+                          Text('Error: ${snapshot.error}'),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () => setState(() {}),
+                            child: const Text('Reintentar'),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
 
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.shopping_cart_outlined, size: 64, color: Colors.grey),
-                        const SizedBox(height: 16),
-                        Text(
-                          _hasActiveFilters()
-                              ? 'No hay pedidos con los filtros seleccionados'
-                              : 'No hay pedidos',
-                          style: const TextStyle(fontSize: 16, color: Colors.grey),
-                        ),
-                      ],
+                  return _buildRefreshableScroll(
+                    onRefresh: _loadFilterOptions,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.shopping_cart_outlined, size: 64, color: Colors.grey),
+                          const SizedBox(height: 16),
+                          Text(
+                            _hasActiveFilters()
+                                ? 'No hay pedidos con los filtros seleccionados'
+                                : 'No hay pedidos',
+                            style: const TextStyle(fontSize: 16, color: Colors.grey),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -176,17 +201,20 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
 
                 // Check if filtered orders are empty
                 if (orders.isEmpty && _searchQuery.isNotEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.search_off, size: 64, color: Colors.grey),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No se encontraron pedidos',
-                          style: TextStyle(fontSize: 16, color: Colors.grey),
-                        ),
-                      ],
+                  return _buildRefreshableScroll(
+                    onRefresh: _loadFilterOptions,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.search_off, size: 64, color: Colors.grey),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'No se encontraron pedidos',
+                            style: TextStyle(fontSize: 16, color: Colors.grey),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -227,7 +255,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Proveedor: ${order.nombreProveedor}'),
+                              Text('Proveedor: ${_providerNames[order.idProveedor] ?? order.nombreProveedor}'),
                               if (order.zonaEntrega != null)
                                 Text('Zona: ${order.zonaEntrega}'),
                               Text('Fecha: ${dateFormat.format(order.fechaCreacion)}'),
@@ -255,7 +283,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
                                   _buildInfoRow('Cliente', order.nombreCliente),
                                   _buildInfoRow('Teléfono', order.telefonoCliente),
                                   _buildInfoRow('Dirección', order.direccionCliente),
-                                  _buildInfoRow('Proveedor', order.nombreProveedor),
+                                  _buildInfoRow('Proveedor', _providerNames[order.idProveedor] ?? order.nombreProveedor),
                                   if (order.zonaEntrega != null)
                                     _buildInfoRow('Zona de Entrega', order.zonaEntrega!),
                                   _buildInfoRow('Estado', order.estado.nombreMostrado),

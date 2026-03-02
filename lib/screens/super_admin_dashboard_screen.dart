@@ -33,31 +33,39 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     );
   }
 
+  Future<void> _onRefresh() async {
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Summary Cards
-          _buildSummaryCards(),
-          const SizedBox(height: 24),
-          // Orders Chart
-          _buildOrdersChart(),
-          const SizedBox(height: 24),
-          // Orders by Status Pie Chart
-          _buildOrdersByStatusPieChart(),
-          const SizedBox(height: 24),
-          // Providers Chart
-          _buildProvidersChart(),
-          const SizedBox(height: 24),
-          // Products Chart
-          _buildProductsChart(),
-          const SizedBox(height: 24),
-          // Revenue Chart
-          _buildRevenueChart(),
-        ],
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Summary Cards
+            _buildSummaryCards(),
+            const SizedBox(height: 24),
+            // Orders Chart
+            _buildOrdersChart(),
+            const SizedBox(height: 24),
+            // Orders by Status Pie Chart
+            _buildOrdersByStatusPieChart(),
+            const SizedBox(height: 24),
+            // Providers Chart
+            _buildProvidersChart(),
+            const SizedBox(height: 24),
+            // Products Chart
+            _buildProductsChart(),
+            const SizedBox(height: 24),
+            // Revenue Chart
+            _buildRevenueChart(),
+          ],
+        ),
       ),
     );
   }
