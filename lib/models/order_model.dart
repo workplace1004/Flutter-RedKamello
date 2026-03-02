@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 enum EstadoPedido {
-  pendiente,
+  pendiente,   // Received
   enPreparacion,
-  listoParaDespacho,
+  enviado,     // Shipped (replaces listoParaDespacho in flow)
   entregado,
   cancelado,
 }
@@ -12,11 +12,11 @@ extension ExtensionEstadoPedido on EstadoPedido {
   String get nombreMostrado {
     switch (this) {
       case EstadoPedido.pendiente:
-        return 'Pendiente';
+        return 'Recibido';
       case EstadoPedido.enPreparacion:
         return 'En Preparación';
-      case EstadoPedido.listoParaDespacho:
-        return 'Listo para Despacho';
+      case EstadoPedido.enviado:
+        return 'Enviado';
       case EstadoPedido.entregado:
         return 'Entregado';
       case EstadoPedido.cancelado:
@@ -109,13 +109,15 @@ class Pedido {
     switch (status.toLowerCase()) {
       case 'pending':
       case 'pendiente':
+      case 'received':
         return EstadoPedido.pendiente;
       case 'preparing':
       case 'enpreparacion':
         return EstadoPedido.enPreparacion;
       case 'ready':
       case 'listoparadespacho':
-        return EstadoPedido.listoParaDespacho;
+      case 'shipped':
+        return EstadoPedido.enviado;
       case 'delivered':
       case 'entregado':
         return EstadoPedido.entregado;

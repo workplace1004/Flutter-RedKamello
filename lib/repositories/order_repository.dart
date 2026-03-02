@@ -114,11 +114,11 @@ class OrderRepository {
   List<String> _getStatusValues(EstadoPedido status) {
     switch (status) {
       case EstadoPedido.pendiente:
-        return ['pending', 'pendiente'];
+        return ['pending', 'pendiente', 'received'];
       case EstadoPedido.enPreparacion:
         return ['preparing', 'enPreparacion'];
-      case EstadoPedido.listoParaDespacho:
-        return ['ready', 'listoParaDespacho'];
+      case EstadoPedido.enviado:
+        return ['shipped', 'ready', 'listoParaDespacho'];
       case EstadoPedido.entregado:
         return ['delivered', 'entregado'];
       case EstadoPedido.cancelado:

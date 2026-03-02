@@ -140,7 +140,7 @@ class DashboardPage extends ConsumerWidget {
   }
 
   Widget _buildOrderCard(BuildContext context, Order order) {
-    final isPending = order.status == OrderStatus.pending;
+    final isPending = order.status == OrderStatus.received;
     final minutesAgo = _calculateMinutesAgo(order.createdAt);
     final currencyFormat = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
 
@@ -232,12 +232,12 @@ class DashboardPage extends ConsumerWidget {
 
   Color _getStatusColor(OrderStatus status) {
     switch (status) {
-      case OrderStatus.pending:
+      case OrderStatus.received:
         return Colors.orange;
       case OrderStatus.preparing:
         return Colors.blue;
-      case OrderStatus.ready:
-        return Colors.green;
+      case OrderStatus.shipped:
+        return Colors.purple;
       case OrderStatus.delivered:
         return Colors.grey;
       case OrderStatus.cancelled:

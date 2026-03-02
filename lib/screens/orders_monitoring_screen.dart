@@ -81,7 +81,7 @@ class _OrdersMonitoringScreenState extends State<OrdersMonitoringScreen>
                 _buildOrdersList(null),
                 _buildOrdersList(EstadoPedido.pendiente),
                 _buildOrdersList(EstadoPedido.enPreparacion),
-                _buildOrdersList(EstadoPedido.listoParaDespacho),
+                _buildOrdersList(EstadoPedido.enviado),
                 _buildOrdersList(EstadoPedido.entregado),
               ],
             ),
@@ -251,7 +251,7 @@ class _OrdersMonitoringScreenState extends State<OrdersMonitoringScreen>
         return Colors.orange;
       case EstadoPedido.enPreparacion:
         return Colors.blue;
-      case EstadoPedido.listoParaDespacho:
+      case EstadoPedido.enviado:
         return Colors.green;
       case EstadoPedido.entregado:
         return Colors.grey;

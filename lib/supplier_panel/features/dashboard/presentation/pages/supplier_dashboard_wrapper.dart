@@ -163,7 +163,7 @@ class _SupplierDashboardContentState extends ConsumerState<_SupplierDashboardCon
           itemCount: orders.length,
           itemBuilder: (context, index) {
             final order = orders[index];
-            final isPending = order.status == OrderStatus.pending;
+            final isPending = order.status == OrderStatus.received;
 
             return Card(
               margin: const EdgeInsets.only(bottom: 12),

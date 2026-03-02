@@ -75,7 +75,10 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 final totalOrders = ordersSnapshot.data?.docs.length ?? 0;
                 
                 final pendingOrders = ordersSnapshot.data?.docs
-                    .where((doc) => (doc.data() as Map)['status'] == 'pending')
+                    .where((doc) {
+                      final s = (doc.data() as Map)['status'] as String?;
+                      return s == 'received' || s == 'pending';
+                    })
                     .length ?? 0;
 
                 return Row(
@@ -298,16 +301,20 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   }
 
                   final orders = snapshot.data!.docs;
+                  // Flow: received → preparing → shipped → delivered (legacy: pending→received, ready→shipped)
                   final statusCounts = <String, int>{
-                    'pending': 0,
+                    'received': 0,
                     'preparing': 0,
-                    'ready': 0,
+                    'shipped': 0,
                     'delivered': 0,
                     'cancelled': 0,
                   };
 
                   for (var doc in orders) {
-                    final status = (doc.data() as Map)['status'] as String? ?? 'pending';
+                    var status = (doc.data() as Map)['status'] as String? ?? 'received';
+                    status = status.toLowerCase();
+                    if (status == 'pending') status = 'received';
+                    if (status == 'ready') status = 'shipped';
                     statusCounts[status] = (statusCounts[status] ?? 0) + 1;
                   }
 
@@ -327,11 +334,11 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     Colors.red,
                   ];
                   final statusLabels = [
-                    'Pendiente',
-                    'En Preparación',
-                    'Listo',
-                    'Entregado',
-                    'Cancelado',
+                    'Received',
+                    'In preparation',
+                    'Shipped',
+                    'Delivered',
+                    'Cancelled',
                   ];
 
                   int index = 0;

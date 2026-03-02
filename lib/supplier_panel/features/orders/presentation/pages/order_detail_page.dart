@@ -266,11 +266,11 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
 
   OrderStatus? _getNextStatus(OrderStatus current) {
     switch (current) {
-      case OrderStatus.pending:
+      case OrderStatus.received:
         return OrderStatus.preparing;
       case OrderStatus.preparing:
-        return OrderStatus.ready;
-      case OrderStatus.ready:
+        return OrderStatus.shipped;
+      case OrderStatus.shipped:
         return OrderStatus.delivered;
       default:
         return null;
@@ -279,11 +279,11 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
 
   String _getButtonText(OrderStatus current) {
     switch (current) {
-      case OrderStatus.pending:
-        return 'Iniciar Preparación';
+      case OrderStatus.received:
+        return 'Iniciar preparación';
       case OrderStatus.preparing:
-        return 'Marcar como Listo';
-      case OrderStatus.ready:
+        return 'Marcar como Enviado';
+      case OrderStatus.shipped:
         return 'Marcar como Entregado';
       default:
         return '';
@@ -292,12 +292,12 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
 
   Color _getStatusColor(OrderStatus status) {
     switch (status) {
-      case OrderStatus.pending:
+      case OrderStatus.received:
         return Colors.orange;
       case OrderStatus.preparing:
         return Colors.blue;
-      case OrderStatus.ready:
-        return Colors.green;
+      case OrderStatus.shipped:
+        return Colors.purple;
       case OrderStatus.delivered:
         return Colors.grey;
       case OrderStatus.cancelled:

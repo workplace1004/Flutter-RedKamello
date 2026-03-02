@@ -1,10 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Order status enum
+/// Order status enum — flow: Received → In preparation → Shipped → Delivered
 enum OrderStatus {
-  pending,
+  received,
   preparing,
-  ready,
+  shipped,
   delivered,
   cancelled,
 }
@@ -43,22 +43,24 @@ class Order {
     );
   }
 
-  /// Parse status string to OrderStatus enum
+  /// Parse status string to OrderStatus enum (accepts legacy 'pending' and 'ready')
   static OrderStatus _parseStatus(String? status) {
-    if (status == null) return OrderStatus.pending;
+    if (status == null) return OrderStatus.received;
     switch (status.toLowerCase()) {
+      case 'received':
       case 'pending':
-        return OrderStatus.pending;
+        return OrderStatus.received;
       case 'preparing':
         return OrderStatus.preparing;
+      case 'shipped':
       case 'ready':
-        return OrderStatus.ready;
+        return OrderStatus.shipped;
       case 'delivered':
         return OrderStatus.delivered;
       case 'cancelled':
         return OrderStatus.cancelled;
       default:
-        return OrderStatus.pending;
+        return OrderStatus.received;
     }
   }
 
@@ -69,21 +71,21 @@ class Order {
       'providerId': providerId,
       'customerName': customerName,
       'customerPhone': customerPhone,
-      'status': _statusToString(status),
+      'status': statusToString(status),
       'total': total,
       'createdAt': Timestamp.fromDate(createdAt),
     };
   }
 
-  /// Convert OrderStatus to string
-  static String _statusToString(OrderStatus status) {
+  /// Convert OrderStatus to Firestore string
+  static String statusToString(OrderStatus status) {
     switch (status) {
-      case OrderStatus.pending:
-        return 'pending';
+      case OrderStatus.received:
+        return 'received';
       case OrderStatus.preparing:
         return 'preparing';
-      case OrderStatus.ready:
-        return 'ready';
+      case OrderStatus.shipped:
+        return 'shipped';
       case OrderStatus.delivered:
         return 'delivered';
       case OrderStatus.cancelled:
@@ -94,27 +96,27 @@ class Order {
   /// Get status display name
   String get statusDisplayName {
     switch (status) {
-      case OrderStatus.pending:
-        return 'Pendiente';
+      case OrderStatus.received:
+        return 'Received';
       case OrderStatus.preparing:
-        return 'En Preparación';
-      case OrderStatus.ready:
-        return 'Listo';
+        return 'In preparation';
+      case OrderStatus.shipped:
+        return 'Shipped';
       case OrderStatus.delivered:
-        return 'Entregado';
+        return 'Delivered';
       case OrderStatus.cancelled:
-        return 'Cancelado';
+        return 'Cancelled';
     }
   }
 
-  /// Get status priority for sorting
+  /// Get status priority for sorting (1 = first in list)
   int get statusPriority {
     switch (status) {
-      case OrderStatus.pending:
+      case OrderStatus.received:
         return 1;
       case OrderStatus.preparing:
         return 2;
-      case OrderStatus.ready:
+      case OrderStatus.shipped:
         return 3;
       case OrderStatus.delivered:
         return 4;
@@ -123,4 +125,3 @@ class Order {
     }
   }
 }
-

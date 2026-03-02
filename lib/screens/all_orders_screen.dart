@@ -471,7 +471,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
         return Colors.orange;
       case EstadoPedido.enPreparacion:
         return Colors.blue;
-      case EstadoPedido.listoParaDespacho:
+      case EstadoPedido.enviado:
         return Colors.green;
       case EstadoPedido.entregado:
         return Colors.grey;

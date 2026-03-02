@@ -7,15 +7,12 @@ class OrderRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   /// Watch active orders for a provider
-  /// 
+  ///
   /// Returns a stream of orders filtered by:
   /// - providerId matches the given provider
-  /// - status is one of: pending, preparing, ready
-  /// 
-  /// Orders are sorted by priority:
-  /// 1. pending (first)
-  /// 2. preparing (second)
-  /// 3. ready (third)
+  /// - status is one of: received, preparing, shipped
+  ///
+  /// Orders are sorted by priority: received first, then preparing, then shipped
   Stream<List<models.Order>> watchActiveOrders(String providerId) {
     try {
       Logger.info('Watching active orders for provider: $providerId');
@@ -25,23 +22,17 @@ class OrderRepository {
           .where('providerId', isEqualTo: providerId)
           .snapshots()
           .map((snapshot) {
-        // Convert documents to Order objects
         final orders = snapshot.docs
             .map((doc) => models.Order.fromFirestore(doc))
             .where((order) =>
-                order.status == models.OrderStatus.pending ||
+                order.status == models.OrderStatus.received ||
                 order.status == models.OrderStatus.preparing ||
-                order.status == models.OrderStatus.ready)
+                order.status == models.OrderStatus.shipped)
             .toList();
 
-        // Sort by priority: pending first, preparing second, ready third
         orders.sort((a, b) {
-          // First sort by status priority
           final priorityComparison = a.statusPriority.compareTo(b.statusPriority);
-          if (priorityComparison != 0) {
-            return priorityComparison;
-          }
-          // If same priority, sort by createdAt (oldest first)
+          if (priorityComparison != 0) return priorityComparison;
           return a.createdAt.compareTo(b.createdAt);
         });
 
@@ -54,16 +45,12 @@ class OrderRepository {
     }
   }
 
-  /// Get order by ID
-  /// 
-  /// Verifies that the order belongs to the specified provider
-  /// Returns null if order doesn't exist or doesn't belong to provider
+  /// Get order by ID (verifies it belongs to the provider)
   Future<models.Order?> getOrderById(String orderId, String providerId) async {
     try {
       final doc = await _firestore.collection('orders').doc(orderId).get();
       if (doc.exists) {
         final data = doc.data()!;
-        // Security check: verify order belongs to this provider
         if (data['providerId'] != providerId) {
           Logger.warning('Attempted to access order $orderId from different provider');
           return null;
@@ -77,16 +64,8 @@ class OrderRepository {
     }
   }
 
-  /// Update order status with strict validation
-  /// 
-  /// Only allows valid transitions:
-  /// - pending -> preparing
-  /// - preparing -> ready
-  /// - ready -> delivered
-  /// 
-  /// Prevents skipping states and going backwards
-  /// 
-  /// Security: Verifies order belongs to the specified provider
+  /// Update order status. Valid flow: received → preparing → shipped → delivered
+  /// Security: verifies order belongs to the provider
   Future<void> updateOrderStatus(
     String orderId,
     models.OrderStatus newStatus,
@@ -94,38 +73,30 @@ class OrderRepository {
   ) async {
     try {
       await _firestore.runTransaction((transaction) async {
-        // Fetch current order
         final orderRef = _firestore.collection('orders').doc(orderId);
         final orderDoc = await transaction.get(orderRef);
 
-        if (!orderDoc.exists) {
-          throw Exception('Order not found');
-        }
+        if (!orderDoc.exists) throw Exception('Order not found');
 
         final currentData = orderDoc.data()!;
-        
-        // Security check: verify order belongs to this provider
         if (currentData['providerId'] != providerId) {
           throw Exception('Unauthorized: Order does not belong to this provider');
         }
-        
-        final currentStatusStr = currentData['status'] as String? ?? 'pending';
+
+        final currentStatusStr = currentData['status'] as String? ?? 'received';
         final currentStatus = _parseStatus(currentStatusStr);
 
-        // Validate transition
         if (!_isValidTransition(currentStatus, newStatus)) {
           throw Exception(
             'Invalid status transition: ${_statusToString(currentStatus)} -> ${_statusToString(newStatus)}',
           );
         }
 
-        // Update order status
         transaction.update(orderRef, {
           'status': _statusToString(newStatus),
           'updatedAt': FieldValue.serverTimestamp(),
         });
 
-        // Add entry to order_status_history subcollection
         final historyRef = orderRef.collection('order_status_history').doc();
         transaction.set(historyRef, {
           'status': _statusToString(newStatus),
@@ -144,66 +115,57 @@ class OrderRepository {
     }
   }
 
-  /// Validate status transition
+  /// Valid transitions: received→preparing→shipped→delivered (no skip, no backward)
   bool _isValidTransition(
     models.OrderStatus current,
     models.OrderStatus next,
   ) {
-    // Get priority values
     final currentPriority = _getStatusPriority(current);
     final nextPriority = _getStatusPriority(next);
 
-    // Prevent going backwards
-    if (nextPriority < currentPriority) {
-      return false;
-    }
+    if (nextPriority < currentPriority) return false;
+    if (nextPriority > currentPriority + 1) return false;
 
-    // Prevent skipping states
-    if (nextPriority > currentPriority + 1) {
-      return false;
-    }
-
-    // Only allow valid transitions
     switch (current) {
-      case models.OrderStatus.pending:
+      case models.OrderStatus.received:
         return next == models.OrderStatus.preparing;
       case models.OrderStatus.preparing:
-        return next == models.OrderStatus.ready;
-      case models.OrderStatus.ready:
+        return next == models.OrderStatus.shipped;
+      case models.OrderStatus.shipped:
         return next == models.OrderStatus.delivered;
       case models.OrderStatus.delivered:
       case models.OrderStatus.cancelled:
-        return false; // Cannot transition from final states
+        return false;
     }
   }
 
-  /// Parse status string to OrderStatus enum
   models.OrderStatus _parseStatus(String? status) {
-    if (status == null) return models.OrderStatus.pending;
+    if (status == null) return models.OrderStatus.received;
     switch (status.toLowerCase()) {
+      case 'received':
       case 'pending':
-        return models.OrderStatus.pending;
+        return models.OrderStatus.received;
       case 'preparing':
         return models.OrderStatus.preparing;
+      case 'shipped':
       case 'ready':
-        return models.OrderStatus.ready;
+        return models.OrderStatus.shipped;
       case 'delivered':
         return models.OrderStatus.delivered;
       case 'cancelled':
         return models.OrderStatus.cancelled;
       default:
-        return models.OrderStatus.pending;
+        return models.OrderStatus.received;
     }
   }
 
-  /// Get status priority
   int _getStatusPriority(models.OrderStatus status) {
     switch (status) {
-      case models.OrderStatus.pending:
+      case models.OrderStatus.received:
         return 1;
       case models.OrderStatus.preparing:
         return 2;
-      case models.OrderStatus.ready:
+      case models.OrderStatus.shipped:
         return 3;
       case models.OrderStatus.delivered:
         return 4;
@@ -212,20 +174,7 @@ class OrderRepository {
     }
   }
 
-  /// Convert OrderStatus to string
   static String _statusToString(models.OrderStatus status) {
-    switch (status) {
-      case models.OrderStatus.pending:
-        return 'pending';
-      case models.OrderStatus.preparing:
-        return 'preparing';
-      case models.OrderStatus.ready:
-        return 'ready';
-      case models.OrderStatus.delivered:
-        return 'delivered';
-      case models.OrderStatus.cancelled:
-        return 'cancelled';
-    }
+    return models.Order.statusToString(status);
   }
 }
-

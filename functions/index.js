@@ -1,10 +1,47 @@
-const { onRequest } = require('firebase-functions/v2/https');
+const { onRequest, onCall } = require('firebase-functions/v2/https');
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
 const https = require('https');
 
 admin.initializeApp();
+
+/**
+ * Callable: getDashboardSummary
+ * Used by Kamello Dashboard (Next.js). Returns totals and recent orders.
+ * CORS is handled automatically for callable functions.
+ */
+exports.getDashboardSummary = onCall(async (request) => {
+  const db = admin.firestore();
+  const ordersSnap = await db.collection('orders').orderBy('createdAt', 'desc').limit(10).get();
+  const suppliersSnap = await db.collection('providers').get();
+  let totalRevenue = 0;
+  const recentOrders = [];
+  ordersSnap.forEach((doc) => {
+    const d = doc.data();
+    const amount = typeof d.amount === 'number' ? d.amount : 0;
+    totalRevenue += amount;
+    recentOrders.push({
+      id: doc.id,
+      supplier: d.supplier ?? d.providerId ?? '',
+      amount,
+      status: d.status ?? 'pending',
+      createdAt: d.createdAt?.toDate?.()?.toISOString?.() ?? null,
+    });
+  });
+  const allOrdersSnap = await db.collection('orders').get();
+  let grandTotalRevenue = 0;
+  allOrdersSnap.forEach((doc) => {
+    const d = doc.data();
+    grandTotalRevenue += typeof d.amount === 'number' ? d.amount : 0;
+  });
+  return {
+    totalOrders: allOrdersSnap.size,
+    totalRevenue: grandTotalRevenue,
+    totalSuppliers: suppliersSnap.size,
+    recentOrders,
+  };
+});
 
 // Tiendanube OAuth: client_id from app; client_secret via Firebase params (future-proof, no deprecation).
 const TIENDANUBE_CLIENT_ID = '26744';
