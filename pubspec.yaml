@@ -56,11 +56,15 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.3
   flutter_native_splash: ^2.4.3
 
-# App icon: run "dart run flutter_launcher_icons" (replace assets/logo.png with your logo first)
+# App icon: run "dart run flutter_launcher_icons" (use a square logo.png, e.g. 1024x1024)
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/logo.png
+  # Android 8+ adaptive icon: logo on white so it displays correctly
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: assets/logo.png
+  remove_alpha_ios: true
 
 # Native splash (when user taps app): run "dart run flutter_native_splash:create"
 flutter_native_splash:
