@@ -140,59 +140,79 @@ class _SupplierDashboardContentState extends ConsumerState<_SupplierDashboardCon
   Widget _buildDashboardScreen() {
     final ordersAsync = ref.watch(activeOrdersProvider(widget.providerId));
 
+    Future<void> onRefreshOrders() async {
+      ref.invalidate(activeOrdersProvider(widget.providerId));
+      await ref.read(activeOrdersProvider(widget.providerId).future);
+    }
+
     return ordersAsync.when(
       data: (orders) {
+        final bottomPadding = 16.0 + 80.0 + MediaQuery.of(context).padding.bottom;
+
         if (orders.isEmpty) {
-          return const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.inbox, size: 64, color: Colors.grey),
-                SizedBox(height: 16),
-                Text(
-                  'No hay pedidos activos',
-                  style: TextStyle(fontSize: 18, color: Colors.grey),
+          return RefreshIndicator(
+            onRefresh: onRefreshOrders,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: SizedBox(
+                height: MediaQuery.of(context).size.height - 200,
+                child: const Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.inbox, size: 64, color: Colors.grey),
+                      SizedBox(height: 16),
+                      Text(
+                        'No hay pedidos activos',
+                        style: TextStyle(fontSize: 18, color: Colors.grey),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
           );
         }
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: orders.length,
-          itemBuilder: (context, index) {
-            final order = orders[index];
-            final isPending = order.status == OrderStatus.received;
+        return RefreshIndicator(
+          onRefresh: onRefreshOrders,
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPadding),
+            itemCount: orders.length,
+            itemBuilder: (context, index) {
+              final order = orders[index];
+              final isPending = order.status == OrderStatus.received;
 
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              elevation: isPending ? 4 : 1,
-              color: isPending ? Colors.orange.shade50 : null,
-              child: ListTile(
-                title: Text(
-                  order.customerName,
-                  style: TextStyle(
-                    fontWeight: isPending ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-                subtitle: Text(
-                  'Total: \$${order.total.toStringAsFixed(0)} • ${order.status.name}',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => ProviderScope(
-                        parent: ProviderScope.containerOf(context),
-                        child: OrderDetailPage(orderId: order.id),
-                      ),
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                elevation: isPending ? 4 : 1,
+                color: isPending ? Colors.orange.shade50 : null,
+                child: ListTile(
+                  title: Text(
+                    order.customerName,
+                    style: TextStyle(
+                      fontWeight: isPending ? FontWeight.bold : FontWeight.normal,
                     ),
-                  );
-                },
-              ),
-            );
-          },
+                  ),
+                  subtitle: Text(
+                    'Total: \$${order.total.toStringAsFixed(0)} • ${order.status.name}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) => ProviderScope(
+                          parent: ProviderScope.containerOf(context),
+                          child: OrderDetailPage(orderId: order.id),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),

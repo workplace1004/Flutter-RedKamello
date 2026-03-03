@@ -124,11 +124,12 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                     children: [
                       const Icon(Icons.phone, size: 20, color: Colors.grey),
                       const SizedBox(width: 8),
-                      Text(
-                        order.customerPhone,
-                        style: Theme.of(context).textTheme.bodyLarge,
+                      Expanded(
+                        child: Text(
+                          order.customerPhone,
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
                       ),
-                      const Spacer(),
                       ElevatedButton.icon(
                         onPressed: () => _makePhoneCall(order.customerPhone),
                         icon: const Icon(Icons.phone),
@@ -140,6 +141,35 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                       ),
                     ],
                   ),
+                  if (order.customerAddress.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.location_on, size: 20, color: Colors.grey),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            order.customerAddress,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (order.deliveryZone != null && order.deliveryZone!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(Icons.local_shipping, size: 20, color: Colors.grey),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Zona: ${order.deliveryZone}',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -170,14 +200,18 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                   const Divider(),
                   _buildInfoRow('Total', currencyFormat.format(order.total)),
                   const Divider(),
-                  _buildInfoRow('Fecha', dateFormat.format(order.createdAt)),
+                  _buildInfoRow('Fecha de creación', dateFormat.format(order.createdAt)),
+                  if (order.updatedAt != null) ...[
+                    const Divider(),
+                    _buildInfoRow('Última actualización', dateFormat.format(order.updatedAt!)),
+                  ],
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
 
-          // Products Card (Placeholder)
+          // Products Card
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -197,7 +231,76 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text('Lista de productos (próximamente)'),
+                  if (order.items.isEmpty)
+                    Text(
+                      'No hay ítems en este pedido.',
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontSize: 14,
+                      ),
+                    )
+                  else
+                    ...order.items.map((item) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.productName.isNotEmpty ? item.productName : 'Producto ${item.productId}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${item.quantity} × ${currencyFormat.format(item.unitPrice)}',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.grey[600],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              currencyFormat.format(item.totalPrice),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  if (order.items.isNotEmpty) ...[
+                    const Divider(height: 24),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Total',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                        Text(
+                          currencyFormat.format(order.total),
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

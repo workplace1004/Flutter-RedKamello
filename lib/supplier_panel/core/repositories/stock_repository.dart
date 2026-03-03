@@ -6,13 +6,13 @@ import '../utils/logger.dart';
 class StockRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  /// Watch products for a provider
+  /// Watch products for a provider (from main products collection by providerId)
   Stream<List<ProviderProduct>> watchProducts(String providerId) {
     try {
       Logger.info('Watching products for provider: $providerId');
 
       return _firestore
-          .collection('provider_products')
+          .collection('products')
           .where('providerId', isEqualTo: providerId)
           .snapshots()
           .map((snapshot) {
@@ -33,7 +33,7 @@ class StockRepository {
     try {
       await _firestore.runTransaction((transaction) async {
         final productRef =
-            _firestore.collection('provider_products').doc(productId);
+            _firestore.collection('products').doc(productId);
         final productDoc = await transaction.get(productRef);
 
         if (!productDoc.exists) {
@@ -71,7 +71,7 @@ class StockRepository {
     try {
       await _firestore.runTransaction((transaction) async {
         final productRef =
-            _firestore.collection('provider_products').doc(productId);
+            _firestore.collection('products').doc(productId);
         final productDoc = await transaction.get(productRef);
 
         if (!productDoc.exists) {
@@ -114,7 +114,7 @@ class StockRepository {
     try {
       // First verify product belongs to provider
       final productDoc = await _firestore
-          .collection('provider_products')
+          .collection('products')
           .doc(productId)
           .get();
       
@@ -127,7 +127,7 @@ class StockRepository {
         throw Exception('Unauthorized: Product does not belong to this provider');
       }
       
-      await _firestore.collection('provider_products').doc(productId).update({
+      await _firestore.collection('products').doc(productId).update({
         'isAvailable': value,
         'updatedAt': FieldValue.serverTimestamp(),
       });

@@ -21,33 +21,54 @@ class StockManagementPage extends ConsumerWidget {
 
     final productsAsync = ref.watch(productsProvider(providerId));
 
+    Future<void> onRefreshProducts() async {
+      ref.invalidate(productsProvider(providerId));
+      await ref.read(productsProvider(providerId).future);
+    }
+
     return Scaffold(
       body: productsAsync.when(
         data: (products) {
+          final bottomPadding = 16.0 + 80.0 + MediaQuery.of(context).padding.bottom;
+
           if (products.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey[400]),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No hay productos',
-                    style: TextStyle(
-                      fontSize: 18,
-                      color: Colors.grey[600],
+            return RefreshIndicator(
+              onRefresh: onRefreshProducts,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: SizedBox(
+                  height: MediaQuery.of(context).size.height - 200,
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey[400]),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No hay productos',
+                          style: TextStyle(
+                            fontSize: 18,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: products.length,
-            itemBuilder: (context, index) {
-              return _ProductStockCard(product: products[index]);
-            },
+
+          return RefreshIndicator(
+            onRefresh: onRefreshProducts,
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPadding),
+              itemCount: products.length,
+              itemBuilder: (context, index) {
+                return _ProductStockCard(product: products[index]);
+              },
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -81,7 +102,7 @@ class _ProductStockCard extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Producto ${product.productId}',
+                    product.name ?? 'Producto ${product.id}',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
