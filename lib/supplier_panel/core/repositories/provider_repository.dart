@@ -19,6 +19,32 @@ class ProviderRepository {
     }
   }
 
+  /// Update provider profile (name, phone, address, city, deliveryZone)
+  Future<void> updateProfile(
+    String providerId, {
+    String? name,
+    String? phone,
+    String? address,
+    String? city,
+    String? deliveryZone,
+  }) async {
+    try {
+      final updates = <String, dynamic>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (name != null) updates['name'] = name;
+      if (phone != null) updates['phone'] = phone;
+      if (address != null) updates['address'] = address;
+      if (city != null) updates['city'] = city;
+      if (deliveryZone != null) updates['deliveryZone'] = deliveryZone;
+      await _firestore.collection('providers').doc(providerId).update(updates);
+      Logger.info('Provider profile updated: $providerId');
+    } catch (e, stackTrace) {
+      Logger.error('Error updating provider profile', e, stackTrace);
+      rethrow;
+    }
+  }
+
   /// Get provider data
   Future<Map<String, dynamic>?> getProvider(String providerId) async {
     try {

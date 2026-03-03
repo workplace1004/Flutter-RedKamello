@@ -54,12 +54,21 @@ dev_dependencies:
   riverpod_generator: ^2.4.3
   build_runner: ^2.4.8
   flutter_launcher_icons: ^0.14.3
+  flutter_native_splash: ^2.4.3
 
-# Generate app icon from assets/logo.png (run: dart run flutter_launcher_icons)
+# App icon: run "dart run flutter_launcher_icons" (replace assets/logo.png with your logo first)
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/logo.png
+
+# Native splash (when user taps app): run "dart run flutter_native_splash:create"
+flutter_native_splash:
+  color: "#ffffff"
+  image: assets/logo.png
+  android_12:
+    image: assets/logo.png
+    color: "#ffffff"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

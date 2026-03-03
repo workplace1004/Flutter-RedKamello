@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
+// import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/models/order_model.dart';
 import '../../../../core/providers/auth_providers.dart';
@@ -130,15 +130,15 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                           style: Theme.of(context).textTheme.bodyLarge,
                         ),
                       ),
-                      ElevatedButton.icon(
-                        onPressed: () => _makePhoneCall(order.customerPhone),
-                        icon: const Icon(Icons.phone),
-                        label: const Text('Llamar'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
+                      // ElevatedButton.icon(
+                      //   onPressed: () => _makePhoneCall(order.customerPhone),
+                      //   icon: const Icon(Icons.phone),
+                      //   label: const Text('Llamar'),
+                      //   style: ElevatedButton.styleFrom(
+                      //     backgroundColor: Colors.green,
+                      //     foregroundColor: Colors.white,
+                      //   ),
+                      // ),
                     ],
                   ),
                   if (order.customerAddress.isNotEmpty) ...[
@@ -445,19 +445,19 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     }
   }
 
-  Future<void> _makePhoneCall(String phoneNumber) async {
-    final uri = Uri.parse('tel:$phoneNumber');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No se pudo realizar la llamada'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
+  // Future<void> _makePhoneCall(String phoneNumber) async {
+  //   final uri = Uri.parse('tel:$phoneNumber');
+  //   if (await canLaunchUrl(uri)) {
+  //     await launchUrl(uri);
+  //   } else {
+  //     if (mounted) {
+  //       ScaffoldMessenger.of(context).showSnackBar(
+  //         const SnackBar(
+  //           content: Text('No se pudo realizar la llamada'),
+  //           backgroundColor: Colors.red,
+  //         ),
+  //       );
+  //     }
+  //   }
+  // }
 }

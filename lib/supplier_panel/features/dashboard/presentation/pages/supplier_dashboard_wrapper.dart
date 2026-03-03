@@ -200,10 +200,11 @@ class _SupplierDashboardContentState extends ConsumerState<_SupplierDashboardCon
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
+                    final parentScope = ProviderScope.containerOf(context);
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (context) => ProviderScope(
-                          parent: ProviderScope.containerOf(context),
+                        builder: (_) => ProviderScope(
+                          parent: parentScope,
                           child: OrderDetailPage(orderId: order.id),
                         ),
                       ),

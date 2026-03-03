@@ -178,5 +178,41 @@ class AuthService {
   /// 
   /// Returns the UID of the current user, or null if not authenticated
   String? get currentUserId => _auth.currentUser?.uid;
+
+  /// Change password for the current user.
+  /// Requires current password for reauthentication.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('No hay sesión activa');
+    if (user.email == null || user.email!.isEmpty) {
+      throw Exception('No se puede cambiar la contraseña: email no disponible');
+    }
+    try {
+      final credential = EmailAuthProvider.credential(
+        email: user.email!,
+        password: currentPassword,
+      );
+      await user.reauthenticateWithCredential(credential);
+      await user.updatePassword(newPassword);
+      Logger.info('Password updated successfully');
+    } on FirebaseAuthException catch (e) {
+      String message;
+      switch (e.code) {
+        case 'wrong-password':
+        case 'invalid-credential':
+          message = 'Contraseña actual incorrecta';
+          break;
+        case 'weak-password':
+          message = 'La nueva contraseña es muy débil (mínimo 6 caracteres)';
+          break;
+        default:
+          message = e.message ?? 'Error al cambiar la contraseña';
+      }
+      throw Exception(message);
+    }
+  }
 }
 
