@@ -1,12 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Order status enum — flow: Received → In preparation → Shipped → Delivered
+/// Order status enum — only four: Pending, In Preparation, Ready for Dispatch, Delivered
 enum OrderStatus {
-  received,
-  preparing,
-  shipped,
+  received,   // Pending
+  preparing,  // In Preparation
+  shipped,    // Ready for Dispatch
   delivered,
-  cancelled,
 }
 
 /// Order model
@@ -30,35 +29,34 @@ class Order {
   });
 
   /// Create Order from Firestore document
+  /// Supports both dashboard schema (supplier_id, customer_name, amount, created_at)
+  /// and legacy schema (providerId, customerName, total, createdAt)
   factory Order.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    final data = doc.data() as Map<String, dynamic>? ?? {};
     return Order(
       id: doc.id,
-      providerId: data['providerId'] ?? '',
-      customerName: data['customerName'] ?? '',
-      customerPhone: data['customerPhone'] ?? '',
+      providerId: (data['supplier_id'] ?? data['providerId'] ?? '') as String,
+      customerName: (data['customer_name'] ?? data['customerName'] ?? '') as String,
+      customerPhone: (data['customer_phone'] ?? data['customerPhone'] ?? '') as String,
       status: _parseStatus(data['status'] as String?),
-      total: (data['total'] ?? 0.0).toDouble(),
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      total: ((data['amount'] ?? data['total']) as num?)?.toDouble() ?? 0.0,
+      createdAt: (data['created_at'] as Timestamp?)?.toDate() ?? (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
 
-  /// Parse status string to OrderStatus enum (accepts legacy 'pending' and 'ready')
+  /// Only four statuses: Pending, In Preparation, Ready for Dispatch, Delivered
   static OrderStatus _parseStatus(String? status) {
     if (status == null) return OrderStatus.received;
-    switch (status.toLowerCase()) {
-      case 'received':
+    final s = status.toLowerCase().replaceAll(' ', '');
+    switch (s) {
       case 'pending':
         return OrderStatus.received;
-      case 'preparing':
+      case 'inpreparation':
         return OrderStatus.preparing;
-      case 'shipped':
-      case 'ready':
+      case 'readyfordispatch':
         return OrderStatus.shipped;
       case 'delivered':
         return OrderStatus.delivered;
-      case 'cancelled':
-        return OrderStatus.cancelled;
       default:
         return OrderStatus.received;
     }
@@ -77,19 +75,17 @@ class Order {
     };
   }
 
-  /// Convert OrderStatus to Firestore string
+  /// Convert OrderStatus to Firestore string (dashboard schema)
   static String statusToString(OrderStatus status) {
     switch (status) {
       case OrderStatus.received:
-        return 'received';
+        return 'Pending';
       case OrderStatus.preparing:
-        return 'preparing';
+        return 'In Preparation';
       case OrderStatus.shipped:
-        return 'shipped';
+        return 'Ready for Dispatch';
       case OrderStatus.delivered:
-        return 'delivered';
-      case OrderStatus.cancelled:
-        return 'cancelled';
+        return 'Delivered';
     }
   }
 
@@ -97,15 +93,13 @@ class Order {
   String get statusDisplayName {
     switch (status) {
       case OrderStatus.received:
-        return 'Received';
+        return 'Pending';
       case OrderStatus.preparing:
-        return 'In preparation';
+        return 'In Preparation';
       case OrderStatus.shipped:
-        return 'Shipped';
+        return 'Ready for Dispatch';
       case OrderStatus.delivered:
         return 'Delivered';
-      case OrderStatus.cancelled:
-        return 'Cancelled';
     }
   }
 
@@ -120,8 +114,6 @@ class Order {
         return 3;
       case OrderStatus.delivered:
         return 4;
-      case OrderStatus.cancelled:
-        return 5;
     }
   }
 }

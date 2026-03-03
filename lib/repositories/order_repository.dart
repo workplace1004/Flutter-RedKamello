@@ -123,6 +123,14 @@ class OrderRepository {
     }
   }
 
+  /// Updates order status in Firestore (dashboard schema: status + updated_at).
+  Future<void> updateOrderStatus(String orderId, String status) async {
+    await _firestore.collection('orders').doc(orderId).update({
+      'status': status,
+      'updated_at': FieldValue.serverTimestamp(),
+    });
+  }
+
   /// Maps EstadoPedido enum to possible Firestore status values
   List<String> _getStatusValues(EstadoPedido status) {
     switch (status) {
@@ -134,8 +142,6 @@ class OrderRepository {
         return ['shipped', 'ready', 'listoParaDespacho'];
       case EstadoPedido.entregado:
         return ['delivered', 'entregado'];
-      case EstadoPedido.cancelado:
-        return ['cancelled', 'cancelado'];
     }
   }
 }

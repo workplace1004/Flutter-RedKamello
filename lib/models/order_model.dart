@@ -1,26 +1,53 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// Only four statuses: Pending, In Preparation, Ready for Dispatch, Delivered
 enum EstadoPedido {
-  pendiente,   // Received
+  pendiente,
   enPreparacion,
-  enviado,     // Shipped (replaces listoParaDespacho in flow)
+  enviado,
   entregado,
-  cancelado,
 }
 
 extension ExtensionEstadoPedido on EstadoPedido {
+  /// Display labels: Pendiente, En Preparación, Listo para Despacho, Entregado.
   String get nombreMostrado {
     switch (this) {
       case EstadoPedido.pendiente:
-        return 'Recibido';
+        return 'Pendiente';
       case EstadoPedido.enPreparacion:
         return 'En Preparación';
       case EstadoPedido.enviado:
-        return 'Enviado';
+        return 'Listo para Despacho';
       case EstadoPedido.entregado:
         return 'Entregado';
-      case EstadoPedido.cancelado:
-        return 'Cancelado';
+    }
+  }
+
+  /// Next status in the workflow, or null if already final (entregado).
+  EstadoPedido? get nextEstado {
+    switch (this) {
+      case EstadoPedido.pendiente:
+        return EstadoPedido.enPreparacion;
+      case EstadoPedido.enPreparacion:
+        return EstadoPedido.enviado;
+      case EstadoPedido.enviado:
+        return EstadoPedido.entregado;
+      case EstadoPedido.entregado:
+        return null;
+    }
+  }
+
+  /// Firestore status string (dashboard schema): Pending, In Preparation, Ready for Dispatch, Delivered
+  String get toFirestoreStatus {
+    switch (this) {
+      case EstadoPedido.pendiente:
+        return 'Pending';
+      case EstadoPedido.enPreparacion:
+        return 'In Preparation';
+      case EstadoPedido.enviado:
+        return 'Ready for Dispatch';
+      case EstadoPedido.entregado:
+        return 'Delivered';
     }
   }
 }
@@ -110,29 +137,23 @@ class Pedido {
     );
   }
 
+  /// Only four statuses: Pending, In Preparation, Ready for Dispatch, Delivered
   static EstadoPedido _mapStatusToEstado(String? status) {
     if (status == null) return EstadoPedido.pendiente;
     final s = status.toLowerCase().replaceAll(' ', '');
     switch (s) {
       case 'pending':
       case 'pendiente':
-      case 'received':
         return EstadoPedido.pendiente;
-      case 'preparing':
-      case 'enpreparacion':
       case 'inpreparation':
+      case 'enpreparacion':
         return EstadoPedido.enPreparacion;
-      case 'ready':
-      case 'listoparadespacho':
-      case 'shipped':
       case 'readyfordispatch':
+      case 'listoparadespacho':
         return EstadoPedido.enviado;
       case 'delivered':
       case 'entregado':
         return EstadoPedido.entregado;
-      case 'cancelled':
-      case 'cancelado':
-        return EstadoPedido.cancelado;
       default:
         return EstadoPedido.pendiente;
     }

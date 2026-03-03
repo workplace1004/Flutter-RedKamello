@@ -312,7 +312,7 @@ class ProductsManagementScreenState extends State<ProductsManagementScreen> {
                                 _showViewProductDialog(context, product);
                                 break;
                               case 'edit':
-                                // TODO: Implement edit functionality
+                                _showEditProductDialog(context, product);
                                 break;
                               case 'toggle':
                                 _toggleProductStatus(product);
@@ -485,65 +485,65 @@ class ProductsManagementScreenState extends State<ProductsManagementScreen> {
                     },
                   ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Imagen del Producto',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (selectedImage != null)
-                      Container(
-                        height: 150,
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey.shade300),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.file(
-                            File(selectedImage!.path),
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final source = await ImageUploadHelper.showImageSourceDialog(context);
-                        if (source != null) {
-                          final image = await ImageUploadHelper.pickImage(source: source);
-                          if (image != null) {
-                            setDialogState(() {
-                              selectedImage = image;
-                            });
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.image),
-                      label: Text(selectedImage == null
-                          ? 'Seleccionar Imagen'
-                          : 'Cambiar Imagen'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        minimumSize: const Size(double.infinity, 48),
-                      ),
-                    ),
-                    if (selectedImage != null)
-                      TextButton.icon(
-                        onPressed: () {
-                          setDialogState(() {
-                            selectedImage = null;
-                          });
-                        },
-                        icon: const Icon(Icons.delete, color: Colors.red),
-                        label: const Text(
-                          'Eliminar Imagen',
-                          style: TextStyle(color: Colors.red),
-                        ),
-                      ),
+                    // const Text(
+                    //   'Imagen del Producto',
+                    //   style: TextStyle(
+                    //     fontSize: 16,
+                    //     fontWeight: FontWeight.w500,
+                    //   ),
+                    // ),
+                    // const SizedBox(height: 8),
+                    // if (selectedImage != null)
+                    //   Container(
+                    //     height: 150,
+                    //     width: double.infinity,
+                    //     margin: const EdgeInsets.only(bottom: 12),
+                    //     decoration: BoxDecoration(
+                    //       borderRadius: BorderRadius.circular(8),
+                    //       border: Border.all(color: Colors.grey.shade300),
+                    //     ),
+                    //     child: ClipRRect(
+                    //       borderRadius: BorderRadius.circular(8),
+                    //       child: Image.file(
+                    //         File(selectedImage!.path),
+                    //         fit: BoxFit.cover,
+                    //       ),
+                    //     ),
+                    //   ),
+                    // OutlinedButton.icon(
+                    //   onPressed: () async {
+                    //     final source = await ImageUploadHelper.showImageSourceDialog(context);
+                    //     if (source != null) {
+                    //       final image = await ImageUploadHelper.pickImage(source: source);
+                    //       if (image != null) {
+                    //         setDialogState(() {
+                    //           selectedImage = image;
+                    //         });
+                    //       }
+                    //     }
+                    //   },
+                    //   icon: const Icon(Icons.image),
+                    //   label: Text(selectedImage == null
+                    //       ? 'Seleccionar Imagen'
+                    //       : 'Cambiar Imagen'),
+                    //   style: OutlinedButton.styleFrom(
+                    //     padding: const EdgeInsets.symmetric(vertical: 12),
+                    //     minimumSize: const Size(double.infinity, 48),
+                    //   ),
+                    // ),
+                    // if (selectedImage != null)
+                    //   TextButton.icon(
+                    //     onPressed: () {
+                    //       setDialogState(() {
+                    //         selectedImage = null;
+                    //       });
+                    //     },
+                    //     icon: const Icon(Icons.delete, color: Colors.red),
+                    //     label: const Text(
+                    //       'Eliminar Imagen',
+                    //       style: TextStyle(color: Colors.red),
+                    //     ),
+                    //   ),
                     const SizedBox(height: 12),
                     if (providers.isNotEmpty)
                       DropdownButtonFormField<String>(
@@ -703,6 +703,268 @@ class ProductsManagementScreenState extends State<ProductsManagementScreen> {
       } catch (e) {
         // Controllers may already be disposed, ignore
       }
+    });
+  }
+
+  Future<void> _showEditProductDialog(BuildContext context, Producto product) async {
+    final formKey = GlobalKey<FormState>();
+    final nameController = TextEditingController(text: product.nombre);
+    final skuController = TextEditingController(text: product.sku);
+    final descriptionController = TextEditingController(text: product.descripcion ?? '');
+    final priceController = TextEditingController(text: product.precio.toString());
+    final stockController = TextEditingController(text: product.stock.toString());
+    final categoryController = TextEditingController(text: product.categoria);
+    String? selectedProviderId = product.idProveedor;
+    bool isAvailable = product.estaDisponible;
+    bool isActive = product.estaActivo;
+    bool isSaving = false;
+
+    final providersSnapshot = await FirebaseFirestore.instance
+        .collection('providers')
+        .get();
+    final providerMap = <String, String>{};
+    for (var doc in providersSnapshot.docs) {
+      final data = doc.data();
+      providerMap[doc.id] = data['name'] ?? doc.id;
+    }
+    final activeIds = providersSnapshot.docs
+        .where((doc) => doc.data()['isActive'] == true)
+        .map((doc) => doc.id)
+        .toSet();
+    final providers = providerMap.entries
+        .where((e) => activeIds.contains(e.key) || e.key == product.idProveedor)
+        .map((e) => {'id': e.key, 'name': e.value})
+        .toList()
+      ..sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
+
+    if (!context.mounted) return;
+    await showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Editar Producto'),
+          contentPadding: const EdgeInsets.fromLTRB(24.0, 20.0, 24.0, 24.0),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Nombre *',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) return 'El nombre es requerido';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: skuController,
+                      decoration: const InputDecoration(
+                        labelText: 'SKU *',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) return 'El SKU es requerido';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: categoryController,
+                      decoration: const InputDecoration(
+                        labelText: 'Categoría *',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) return 'La categoría es requerida';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: descriptionController,
+                      decoration: const InputDecoration(
+                        labelText: 'Descripción',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                      ),
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: priceController,
+                      decoration: const InputDecoration(
+                        labelText: 'Precio *',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                      ),
+                      keyboardType: TextInputType.numberWithOptions(decimal: true),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) return 'El precio es requerido';
+                        final price = double.tryParse(value);
+                        if (price == null || price < 0) return 'Ingrese un precio válido';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: stockController,
+                      decoration: const InputDecoration(
+                        labelText: 'Stock *',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                      ),
+                      keyboardType: TextInputType.number,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) return 'El stock es requerido';
+                        final stock = int.tryParse(value);
+                        if (stock == null || stock < 0) return 'Ingrese un stock válido';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    if (providers.isNotEmpty)
+                      DropdownButtonFormField<String>(
+                        value: selectedProviderId,
+                        decoration: const InputDecoration(
+                          labelText: 'Proveedor',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String>(
+                            value: null,
+                            child: Text('Sin proveedor'),
+                          ),
+                          ...providers.map((provider) => DropdownMenuItem<String>(
+                                value: provider['id'] as String,
+                                child: Text(provider['name'] as String),
+                              )),
+                        ],
+                        onChanged: (value) {
+                          setDialogState(() {
+                            selectedProviderId = value;
+                          });
+                        },
+                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: isAvailable,
+                          onChanged: (value) {
+                            setDialogState(() {
+                              isAvailable = value ?? true;
+                            });
+                          },
+                        ),
+                        const Text('Disponible'),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: isActive,
+                          onChanged: (value) {
+                            setDialogState(() {
+                              isActive = value ?? true;
+                            });
+                          },
+                        ),
+                        const Text('Activo'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setDialogState(() {
+                        isSaving = true;
+                      });
+                      try {
+                        await FirebaseFirestore.instance
+                            .collection('products')
+                            .doc(product.id)
+                            .update({
+                          'name': nameController.text.trim(),
+                          'sku': skuController.text.trim(),
+                          'description': descriptionController.text.trim().isEmpty
+                              ? null
+                              : descriptionController.text.trim(),
+                          'category': categoryController.text.trim(),
+                          'price': double.parse(priceController.text),
+                          'stock': int.parse(stockController.text),
+                          'isAvailable': isAvailable,
+                          'isActive': isActive,
+                          'providerId': selectedProviderId,
+                          'updatedAt': FieldValue.serverTimestamp(),
+                        });
+                        if (context.mounted) {
+                          Navigator.of(context).pop();
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            ToastHelper.showSuccess('Producto actualizado');
+                          });
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          setDialogState(() {
+                            isSaving = false;
+                          });
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            ToastHelper.showError('Error al actualizar: $e');
+                          });
+                        }
+                      }
+                    },
+              child: isSaving
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    Future.delayed(const Duration(milliseconds: 200), () {
+      try {
+        nameController.dispose();
+        skuController.dispose();
+        descriptionController.dispose();
+        priceController.dispose();
+        stockController.dispose();
+        categoryController.dispose();
+      } catch (_) {}
     });
   }
 

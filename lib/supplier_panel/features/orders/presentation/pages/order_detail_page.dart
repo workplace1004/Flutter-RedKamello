@@ -282,7 +282,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
       case OrderStatus.received:
         return 'Iniciar preparación';
       case OrderStatus.preparing:
-        return 'Marcar como Enviado';
+        return 'Marcar como Listo para Despacho';
       case OrderStatus.shipped:
         return 'Marcar como Entregado';
       default:
@@ -300,8 +300,6 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
         return Colors.purple;
       case OrderStatus.delivered:
         return Colors.grey;
-      case OrderStatus.cancelled:
-        return Colors.red;
     }
   }
 

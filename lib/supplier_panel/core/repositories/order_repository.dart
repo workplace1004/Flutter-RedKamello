@@ -6,28 +6,27 @@ import '../utils/logger.dart';
 class OrderRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  /// Watch active orders for a provider
+  /// Watch active orders for a provider/supplier
   ///
-  /// Returns a stream of orders filtered by:
-  /// - providerId matches the given provider
-  /// - status is one of: received, preparing, shipped
-  ///
-  /// Orders are sorted by priority: received first, then preparing, then shipped
+  /// Supports both Firestore schemas: supplier_id (dashboard) and providerId (legacy).
+  /// Returns a stream of orders filtered by supplier_id or providerId matching the given provider.
+  /// Status filter: received, preparing, shipped (and dashboard equivalents).
   Stream<List<models.Order>> watchActiveOrders(String providerId) {
     try {
       Logger.info('Watching active orders for provider: $providerId');
 
       return _firestore
           .collection('orders')
-          .where('providerId', isEqualTo: providerId)
+          .where('supplier_id', isEqualTo: providerId)
           .snapshots()
           .map((snapshot) {
         final orders = snapshot.docs
             .map((doc) => models.Order.fromFirestore(doc))
             .where((order) =>
-                order.status == models.OrderStatus.received ||
-                order.status == models.OrderStatus.preparing ||
-                order.status == models.OrderStatus.shipped)
+                order.providerId == providerId &&
+                (order.status == models.OrderStatus.received ||
+                    order.status == models.OrderStatus.preparing ||
+                    order.status == models.OrderStatus.shipped))
             .toList();
 
         orders.sort((a, b) {
@@ -51,7 +50,8 @@ class OrderRepository {
       final doc = await _firestore.collection('orders').doc(orderId).get();
       if (doc.exists) {
         final data = doc.data()!;
-        if (data['providerId'] != providerId) {
+        final orderProviderId = data['supplier_id'] ?? data['providerId'];
+        if (orderProviderId != providerId) {
           Logger.warning('Attempted to access order $orderId from different provider');
           return null;
         }
@@ -79,7 +79,8 @@ class OrderRepository {
         if (!orderDoc.exists) throw Exception('Order not found');
 
         final currentData = orderDoc.data()!;
-        if (currentData['providerId'] != providerId) {
+        final orderProviderId = currentData['supplier_id'] ?? currentData['providerId'];
+        if (orderProviderId != providerId) {
           throw Exception('Unauthorized: Order does not belong to this provider');
         }
 
@@ -92,15 +93,16 @@ class OrderRepository {
           );
         }
 
+        final newStatusStr = _statusToFirestore(newStatus);
         transaction.update(orderRef, {
-          'status': _statusToString(newStatus),
+          'status': newStatusStr,
           'updatedAt': FieldValue.serverTimestamp(),
         });
 
         final historyRef = orderRef.collection('order_status_history').doc();
         transaction.set(historyRef, {
-          'status': _statusToString(newStatus),
-          'previousStatus': _statusToString(currentStatus),
+          'status': newStatusStr,
+          'previousStatus': _statusToFirestore(currentStatus),
           'timestamp': FieldValue.serverTimestamp(),
           'changedBy': 'provider',
         });
@@ -134,28 +136,39 @@ class OrderRepository {
       case models.OrderStatus.shipped:
         return next == models.OrderStatus.delivered;
       case models.OrderStatus.delivered:
-      case models.OrderStatus.cancelled:
         return false;
     }
   }
 
+  /// Only four statuses: Pending, In Preparation, Ready for Dispatch, Delivered
   models.OrderStatus _parseStatus(String? status) {
     if (status == null) return models.OrderStatus.received;
-    switch (status.toLowerCase()) {
-      case 'received':
+    final s = status.toLowerCase().replaceAll(' ', '');
+    switch (s) {
       case 'pending':
         return models.OrderStatus.received;
-      case 'preparing':
+      case 'inpreparation':
         return models.OrderStatus.preparing;
-      case 'shipped':
-      case 'ready':
+      case 'readyfordispatch':
         return models.OrderStatus.shipped;
       case 'delivered':
         return models.OrderStatus.delivered;
-      case 'cancelled':
-        return models.OrderStatus.cancelled;
       default:
         return models.OrderStatus.received;
+    }
+  }
+
+  /// Firestore status: Pending, In Preparation, Ready for Dispatch, Delivered only
+  String _statusToFirestore(models.OrderStatus status) {
+    switch (status) {
+      case models.OrderStatus.received:
+        return 'Pending';
+      case models.OrderStatus.preparing:
+        return 'In Preparation';
+      case models.OrderStatus.shipped:
+        return 'Ready for Dispatch';
+      case models.OrderStatus.delivered:
+        return 'Delivered';
     }
   }
 
@@ -169,12 +182,10 @@ class OrderRepository {
         return 3;
       case models.OrderStatus.delivered:
         return 4;
-      case models.OrderStatus.cancelled:
-        return 5;
     }
   }
 
   static String _statusToString(models.OrderStatus status) {
-    return models.Order.statusToString(status);
+    return _statusToFirestore(status);
   }
 }

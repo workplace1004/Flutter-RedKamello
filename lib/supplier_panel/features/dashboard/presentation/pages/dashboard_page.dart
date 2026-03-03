@@ -240,8 +240,6 @@ class DashboardPage extends ConsumerWidget {
         return Colors.purple;
       case OrderStatus.delivered:
         return Colors.grey;
-      case OrderStatus.cancelled:
-        return Colors.red;
     }
   }
 

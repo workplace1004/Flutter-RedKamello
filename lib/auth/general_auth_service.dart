@@ -284,5 +284,44 @@ class GeneralAuthService extends ChangeNotifier {
       debugPrint('Error clearing session: $e');
     }
   }
+
+  /// Super admin only: get display name from Firestore.
+  Future<String?> getSuperAdminDisplayName() async {
+    if (!isSuperAdmin) return null;
+    try {
+      final doc = await _firestore
+          .collection('platform_settings')
+          .doc('super_admin_profile')
+          .get();
+      return doc.data()?['displayName'] as String?;
+    } catch (e) {
+      debugPrint('Error reading super admin profile: $e');
+      return null;
+    }
+  }
+
+  /// Super admin only: update profile (e.g. display name) in Firestore.
+  Future<void> updateSuperAdminProfile({String? displayName}) async {
+    if (!isSuperAdmin) throw Exception('No autorizado');
+    await _firestore
+        .collection('platform_settings')
+        .doc('super_admin_profile')
+        .set({
+      if (displayName != null) 'displayName': displayName,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  /// Super admin only: change password (requires current password for reauth).
+  Future<void> changeSuperAdminPassword(String currentPassword, String newPassword) async {
+    final user = _auth.currentUser;
+    if (user == null || !isSuperAdmin) throw Exception('No autorizado');
+    final credential = EmailAuthProvider.credential(
+      email: user.email!,
+      password: currentPassword,
+    );
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
+  }
 }
 

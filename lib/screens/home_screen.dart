@@ -8,6 +8,7 @@ import 'products_management_screen.dart';
 import 'all_orders_screen.dart';
 import 'master_product_catalog_screen.dart';
 import 'business_configuration_screen.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -29,7 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ProductsManagementScreen(key: _productsScreenKey),
     const AllOrdersScreen(),
     MasterProductCatalogScreen(key: _masterProductScreenKey),
-    const BusinessConfigurationScreen(),
+    const SettingsScreen(),
   ];
 
   Future<void> _handleLogout(BuildContext context) async {
@@ -76,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case 4:
         return 'Catálogo de Productos';
       case 5:
-        return 'Configuración de Negocio';
+        return 'Ajustes';
       default:
         return 'Dashboard';
     }

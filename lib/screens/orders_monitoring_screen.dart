@@ -255,8 +255,6 @@ class _OrdersMonitoringScreenState extends State<OrdersMonitoringScreen>
         return Colors.green;
       case EstadoPedido.entregado:
         return Colors.grey;
-      case EstadoPedido.cancelado:
-        return Colors.red;
     }
   }
 }

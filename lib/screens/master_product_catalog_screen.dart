@@ -393,65 +393,65 @@ class MasterProductCatalogScreenState
                   maxLines: 3,
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Imagen del Producto',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (selectedImage != null)
-                  Container(
-                    height: 150,
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.grey.shade300),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.file(
-                        File(selectedImage!.path),
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final source = await ImageUploadHelper.showImageSourceDialog(context);
-                    if (source != null) {
-                      final image = await ImageUploadHelper.pickImage(source: source);
-                      if (image != null) {
-                        setDialogState(() {
-                          selectedImage = image;
-                        });
-                      }
-                    }
-                  },
-                  icon: const Icon(Icons.image),
-                  label: Text(selectedImage == null
-                      ? 'Seleccionar Imagen'
-                      : 'Cambiar Imagen'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    minimumSize: const Size(double.infinity, 48),
-                  ),
-                ),
-                if (selectedImage != null)
-                  TextButton.icon(
-                    onPressed: () {
-                      setDialogState(() {
-                        selectedImage = null;
-                      });
-                    },
-                    icon: const Icon(Icons.delete, color: Colors.red),
-                    label: const Text(
-                      'Eliminar Imagen',
-                      style: TextStyle(color: Colors.red),
-                    ),
-                  ),
+                // const Text(
+                //   'Imagen del Producto',
+                //   style: TextStyle(
+                //     fontSize: 16,
+                //     fontWeight: FontWeight.w500,
+                //   ),
+                // ),
+                // const SizedBox(height: 8),
+                // if (selectedImage != null)
+                //   Container(
+                //     height: 150,
+                //     width: double.infinity,
+                //     margin: const EdgeInsets.only(bottom: 12),
+                //     decoration: BoxDecoration(
+                //       borderRadius: BorderRadius.circular(8),
+                //       border: Border.all(color: Colors.grey.shade300),
+                //     ),
+                //     child: ClipRRect(
+                //       borderRadius: BorderRadius.circular(8),
+                //       child: Image.file(
+                //         File(selectedImage!.path),
+                //         fit: BoxFit.cover,
+                //       ),
+                //     ),
+                //   ),
+                // OutlinedButton.icon(
+                //   onPressed: () async {
+                //     final source = await ImageUploadHelper.showImageSourceDialog(context);
+                //     if (source != null) {
+                //       final image = await ImageUploadHelper.pickImage(source: source);
+                //       if (image != null) {
+                //         setDialogState(() {
+                //           selectedImage = image;
+                //         });
+                //       }
+                //     }
+                //   },
+                //   icon: const Icon(Icons.image),
+                //   label: Text(selectedImage == null
+                //       ? 'Seleccionar Imagen'
+                //       : 'Cambiar Imagen'),
+                //   style: OutlinedButton.styleFrom(
+                //     padding: const EdgeInsets.symmetric(vertical: 12),
+                //     minimumSize: const Size(double.infinity, 48),
+                //   ),
+                // ),
+                // if (selectedImage != null)
+                //   TextButton.icon(
+                //     onPressed: () {
+                //       setDialogState(() {
+                //         selectedImage = null;
+                //       });
+                //     },
+                //     icon: const Icon(Icons.delete, color: Colors.red),
+                //     label: const Text(
+                //       'Eliminar Imagen',
+                //       style: TextStyle(color: Colors.red),
+                //     ),
+                //   ),
               ],
             ),
           ),

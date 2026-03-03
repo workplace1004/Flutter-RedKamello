@@ -43,7 +43,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
       onRefresh: _onRefresh,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -84,8 +84,8 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 
                 final pendingOrders = ordersSnapshot.data?.docs
                     .where((doc) {
-                      final s = (doc.data() as Map)['status'] as String?;
-                      return s == 'received' || s == 'pending';
+                      final s = ((doc.data() as Map)['status'] as String?)?.toLowerCase().trim();
+                      return s == 'pending' || s == 'received';
                     })
                     .length ?? 0;
 
@@ -173,45 +173,35 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               child: StreamBuilder<QuerySnapshot>(
                 stream: FirebaseFirestore.instance
                     .collection('orders')
-                    .orderBy('createdAt', descending: true)
-                    .limit(100)
                     .snapshots(),
                 builder: (context, snapshot) {
-                  if (!snapshot.hasData) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }
-
-                  final orders = snapshot.data!.docs;
-                  
-                  if (orders.isEmpty) {
+                  if (!snapshot.hasData) {
                     return _buildEmptyState(
                       Icons.bar_chart_outlined,
                       'No hay pedidos disponibles',
                     );
                   }
-                  
-                  final now = DateTime.now();
-                  final dailyCounts = <int, int>{};
 
-                  for (var i = 6; i >= 0; i--) {
-                    final date = now.subtract(Duration(days: i));
-                    dailyCounts[date.day] = 0;
-                  }
+                  final orders = snapshot.data!.docs;
+                  final now = DateTime.now();
+                  // Last 7 days: index 0 = 6 days ago, 6 = today
+                  final dailyCounts = List<int>.filled(7, 0);
 
                   for (var doc in orders) {
                     final data = doc.data() as Map;
-                    final createdAt = (data['createdAt'] as Timestamp?)?.toDate();
-                    if (createdAt != null) {
-                      final daysDiff = now.difference(createdAt).inDays;
-                      if (daysDiff <= 6) {
-                        final day = createdAt.day;
-                        dailyCounts[day] = (dailyCounts[day] ?? 0) + 1;
+                    final created = (data['created_at'] as Timestamp?)?.toDate() ?? (data['createdAt'] as Timestamp?)?.toDate();
+                    if (created != null) {
+                      final daysDiff = now.difference(created).inDays;
+                      if (daysDiff >= 0 && daysDiff <= 6) {
+                        dailyCounts[6 - daysDiff] += 1;
                       }
                     }
                   }
 
-                  // Check if all values are 0
-                  final hasData = dailyCounts.values.any((value) => value > 0);
+                  final hasData = dailyCounts.any((v) => v > 0);
                   if (!hasData) {
                     return _buildEmptyState(
                       Icons.bar_chart_outlined,
@@ -219,7 +209,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     );
                   }
 
-                  final maxValue = dailyCounts.values.reduce((a, b) => a > b ? a : b);
+                  final maxValue = dailyCounts.reduce((a, b) => a > b ? a : b);
+                  final dateLabels = <int, String>{};
+                  for (var i = 0; i < 7; i++) {
+                    final d = now.subtract(Duration(days: 6 - i));
+                    dateLabels[i] = '${d.day}/${d.month}';
+                  }
 
                   return BarChart(
                     BarChartData(
@@ -232,9 +227,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                           sideTitles: SideTitles(
                             showTitles: true,
                             getTitlesWidget: (value, meta) {
-                              final day = value.toInt();
-                              if (day >= 1 && day <= 31) {
-                                return Text('$day', style: const TextStyle(fontSize: 10));
+                              final idx = value.toInt();
+                              if (idx >= 0 && idx < 7 && dateLabels.containsKey(idx)) {
+                                return Text(dateLabels[idx]!, style: const TextStyle(fontSize: 10));
                               }
                               return const Text('');
                             },
@@ -261,12 +256,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                       ),
                       gridData: FlGridData(show: true),
                       borderData: FlBorderData(show: true),
-                      barGroups: dailyCounts.entries.map((entry) {
+                      barGroups: dailyCounts.asMap().entries.map((e) {
                         return BarChartGroupData(
-                          x: entry.key,
+                          x: e.key,
                           barRods: [
                             BarChartRodData(
-                              toY: entry.value.toDouble(),
+                              toY: e.value.toDouble(),
                               color: Colors.blue,
                               width: 16,
                             ),
@@ -309,21 +304,33 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   }
 
                   final orders = snapshot.data!.docs;
-                  // Flow: received → preparing → shipped → delivered (legacy: pending→received, ready→shipped)
+                  // Only 4 statuses: Pending, In Preparation, Ready for Dispatch, Delivered
+                  const statusKeys = [
+                    'Pending',
+                    'In Preparation',
+                    'Ready for Dispatch',
+                    'Delivered',
+                  ];
                   final statusCounts = <String, int>{
-                    'received': 0,
-                    'preparing': 0,
-                    'shipped': 0,
-                    'delivered': 0,
-                    'cancelled': 0,
+                    'Pending': 0,
+                    'In Preparation': 0,
+                    'Ready for Dispatch': 0,
+                    'Delivered': 0,
                   };
 
+                  String mapToCanonicalStatus(String? raw) {
+                    final s = (raw ?? 'Pending').toLowerCase().trim();
+                    if (s == 'pending' || s == 'received') return 'Pending';
+                    if (s == 'in preparation' || s == 'inpreparation' || s == 'preparing') return 'In Preparation';
+                    if (s == 'ready for dispatch' || s == 'readyfordispatch' || s == 'ready' || s == 'shipped') return 'Ready for Dispatch';
+                    if (s == 'delivered') return 'Delivered';
+                    return 'Pending';
+                  }
+
                   for (var doc in orders) {
-                    var status = (doc.data() as Map)['status'] as String? ?? 'received';
-                    status = status.toLowerCase();
-                    if (status == 'pending') status = 'received';
-                    if (status == 'ready') status = 'shipped';
-                    statusCounts[status] = (statusCounts[status] ?? 0) + 1;
+                    final raw = (doc.data() as Map)['status'] as String?;
+                    final canonical = mapToCanonicalStatus(raw);
+                    statusCounts[canonical] = (statusCounts[canonical] ?? 0) + 1;
                   }
 
                   final total = statusCounts.values.fold<int>(0, (a, b) => a + b);
@@ -339,30 +346,22 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     Colors.blue,
                     Colors.green,
                     Colors.purple,
-                    Colors.red,
-                  ];
-                  final statusLabels = [
-                    'Received',
-                    'In preparation',
-                    'Shipped',
-                    'Delivered',
-                    'Cancelled',
                   ];
 
-                  int index = 0;
                   return Row(
                     children: [
                       Expanded(
                         flex: 2,
                         child: PieChart(
                           PieChartData(
-                            sections: statusCounts.entries.map((entry) {
-                              final color = colors[index % colors.length];
-                              index++;
+                            sections: statusKeys.asMap().entries.map((entry) {
+                              final key = entry.value;
+                              final value = statusCounts[key] ?? 0;
+                              final color = colors[entry.key];
                               return PieChartSectionData(
-                                value: entry.value.toDouble(),
+                                value: value.toDouble(),
                                 color: color,
-                                title: '${entry.value}',
+                                title: '$value',
                                 radius: 60,
                                 titleStyle: const TextStyle(
                                   fontSize: 12,
@@ -380,11 +379,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: statusCounts.entries.toList().asMap().entries.map((entry) {
+                          children: statusKeys.asMap().entries.map((entry) {
                             final idx = entry.key;
-                            final statusEntry = entry.value;
-                            final color = colors[idx % colors.length];
-                            final label = statusLabels[idx % statusLabels.length];
+                            final key = entry.value;
+                            final value = statusCounts[key] ?? 0;
+                            final color = colors[idx];
+                            final label = key;
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 8),
                               child: Row(
@@ -405,7 +405,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                                     ),
                                   ),
                                   Text(
-                                    '${statusEntry.value}',
+                                    '$value',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
@@ -700,43 +700,37 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     );
                   }
 
-                  // Filter delivered orders in memory
+                  // Filter delivered orders (status: Delivered or delivered)
                   final allOrders = snapshot.data!.docs;
                   final orders = allOrders.where((doc) {
                     final data = doc.data() as Map;
-                    return (data['status'] as String?) == 'delivered';
+                    final s = (data['status'] as String?)?.toLowerCase().trim();
+                    return s == 'delivered';
                   }).toList();
 
-                  if (orders.isEmpty) {
-                    return _buildEmptyState(
-                      Icons.trending_up_outlined,
-                      'No hay pedidos entregados disponibles',
-                    );
-                  }
-
                   final now = DateTime.now();
-                  final dailyRevenue = <int, double>{};
-
-                  for (var i = 6; i >= 0; i--) {
-                    final date = now.subtract(Duration(days: i));
-                    dailyRevenue[date.day] = 0.0;
+                  // Last 7 days: index 0 = 6 days ago, 6 = today
+                  final dailyRevenue = List<double>.filled(7, 0.0);
+                  final dateLabels = <int, String>{};
+                  for (var i = 0; i < 7; i++) {
+                    final d = now.subtract(Duration(days: 6 - i));
+                    dateLabels[i] = '${d.day}/${d.month}';
                   }
 
                   for (var doc in orders) {
                     final data = doc.data() as Map;
-                    final createdAt = (data['createdAt'] as Timestamp?)?.toDate();
-                    if (createdAt != null) {
-                      final daysDiff = now.difference(createdAt).inDays;
-                      if (daysDiff <= 6) {
-                        final day = createdAt.day;
-                        final total = ((data['total'] ?? 0.0) as num).toDouble();
-                        dailyRevenue[day] = (dailyRevenue[day] ?? 0.0) + total;
-                      }
+                    final deliveredAt = (data['delivered_at'] as Timestamp?)?.toDate();
+                    final createdAt = (data['created_at'] as Timestamp?)?.toDate() ?? (data['createdAt'] as Timestamp?)?.toDate();
+                    final orderDate = deliveredAt ?? createdAt;
+                    if (orderDate == null) continue;
+                    final daysDiff = now.difference(orderDate).inDays;
+                    if (daysDiff >= 0 && daysDiff <= 6) {
+                      final amount = ((data['amount'] ?? data['total'] ?? 0.0) as num).toDouble();
+                      dailyRevenue[6 - daysDiff] += amount;
                     }
                   }
 
-                  // Check if all values are 0
-                  final hasData = dailyRevenue.values.any((value) => value > 0);
+                  final hasData = dailyRevenue.any((v) => v > 0);
                   if (!hasData) {
                     return _buildEmptyState(
                       Icons.trending_up_outlined,
@@ -744,7 +738,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     );
                   }
 
-                  final maxValue = dailyRevenue.values.reduce((a, b) => a > b ? a : b);
+                  final maxValue = dailyRevenue.reduce((a, b) => a > b ? a : b);
 
                   return LineChart(
                     LineChartData(
@@ -755,9 +749,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                           sideTitles: SideTitles(
                             showTitles: true,
                             getTitlesWidget: (value, meta) {
-                              final day = value.toInt();
-                              if (day >= 1 && day <= 31) {
-                                return Text('$day', style: const TextStyle(fontSize: 10));
+                              final idx = value.toInt();
+                              if (idx >= 0 && idx < 7 && dateLabels.containsKey(idx)) {
+                                return Text(dateLabels[idx]!, style: const TextStyle(fontSize: 10));
                               }
                               return const Text('');
                             },
@@ -785,10 +779,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                       borderData: FlBorderData(show: true),
                       lineBarsData: [
                         LineChartBarData(
-                          spots: dailyRevenue.entries.map((entry) {
-                            return FlSpot(entry.key.toDouble(), entry.value);
-                          }).toList(),
+                          spots: dailyRevenue.asMap().entries.map((e) => FlSpot(e.key.toDouble(), e.value)).toList(),
                           isCurved: true,
+                          preventCurveOverShooting: true,
                           color: Colors.green,
                           barWidth: 3,
                           dotData: const FlDotData(show: true),
