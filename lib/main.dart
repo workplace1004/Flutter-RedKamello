@@ -39,7 +39,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => GeneralAuthService()),
       ],
       child: MaterialApp(
-        title: 'Red Kamello',
+        title: 'Kamello',
         debugShowCheckedModeBanner: false,
         navigatorKey: ToastHelper.navigatorKey,
         theme: ThemeData(

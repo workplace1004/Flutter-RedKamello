@@ -84,7 +84,7 @@ class _GeneralLoginScreenState extends State<GeneralLoginScreen> {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'Red Kamello Network',
+                    'Kamello',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
