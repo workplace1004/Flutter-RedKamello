@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -567,6 +568,13 @@ class ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                           // Remove null values
                           providerData.removeWhere((key, value) => value == null);
 
+                          final providerEmail = emailController.text.trim();
+                          const defaultPassword = '123123';
+
+                          final callable = FirebaseFunctions.instance.httpsCallable('createProviderUser');
+                          await callable.call({'email': providerEmail});
+                          // Si el usuario ya existía, el callable devuelve created: false y seguimos igual
+
                           await FirebaseFirestore.instance
                               .collection('providers')
                               .add(providerData);
@@ -574,7 +582,7 @@ class ProvidersManagementScreenState extends State<ProvidersManagementScreen> {
                           if (context.mounted) {
                             Navigator.of(context).pop();
                             WidgetsBinding.instance.addPostFrameCallback((_) {
-                              ToastHelper.showSuccess('Proveedor agregado exitosamente');
+                              ToastHelper.showSuccess('Proveedor agregado. Contraseña inicial: $defaultPassword');
                             });
                           }
                         } catch (e) {

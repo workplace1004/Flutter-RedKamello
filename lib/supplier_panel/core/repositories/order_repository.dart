@@ -2,18 +2,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/order_model.dart' as models;
 import '../utils/logger.dart';
 
-/// Repository for managing orders
+/// Repositorio para gestionar pedidos
 class OrderRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  /// Watch active orders for a provider/supplier
-  ///
-  /// Supports both Firestore schemas: supplier_id (dashboard) and providerId (legacy).
-  /// Returns a stream of orders filtered by supplier_id or providerId matching the given provider.
-  /// Status filter: received, preparing, shipped (and dashboard equivalents).
+  /// Observa los pedidos activos de un proveedor
+  /// Filtra por supplier_id. Solo estados: Pendiente, En preparación, Listo para despacho.
   Stream<List<models.Order>> watchActiveOrders(String providerId) {
     try {
-      Logger.info('Watching active orders for provider: $providerId');
+      Logger.info('Observando pedidos activos del proveedor: $providerId');
 
       return _firestore
           .collection('orders')
@@ -35,16 +32,16 @@ class OrderRepository {
           return a.createdAt.compareTo(b.createdAt);
         });
 
-        Logger.info('Active orders count: ${orders.length}');
+        Logger.info('Cantidad de pedidos activos: ${orders.length}');
         return orders;
       });
     } catch (e, stackTrace) {
-      Logger.error('Error watching active orders', e, stackTrace);
+      Logger.error('Error al observar pedidos activos', e, stackTrace);
       return Stream.value([]);
     }
   }
 
-  /// Get order by ID (verifies it belongs to the provider)
+  /// Obtiene un pedido por ID (verifica que pertenezca al proveedor)
   Future<models.Order?> getOrderById(String orderId, String providerId) async {
     try {
       final doc = await _firestore.collection('orders').doc(orderId).get();
@@ -52,20 +49,20 @@ class OrderRepository {
         final data = doc.data()!;
         final orderProviderId = data['supplier_id'] ?? data['providerId'];
         if (orderProviderId != providerId) {
-          Logger.warning('Attempted to access order $orderId from different provider');
+          Logger.warning('Intento de acceder al pedido $orderId de otro proveedor');
           return null;
         }
         return models.Order.fromFirestore(doc);
       }
       return null;
     } catch (e, stackTrace) {
-      Logger.error('Error getting order by ID', e, stackTrace);
+      Logger.error('Error al obtener pedido por ID', e, stackTrace);
       return null;
     }
   }
 
-  /// Update order status. Valid flow: received → preparing → shipped → delivered
-  /// Security: verifies order belongs to the provider
+  /// Actualiza el estado del pedido. Flujo: Pendiente → En preparación → Listo para despacho → Entregado
+  /// Verifica que el pedido pertenezca al proveedor
   Future<void> updateOrderStatus(
     String orderId,
     models.OrderStatus newStatus,
@@ -76,12 +73,12 @@ class OrderRepository {
         final orderRef = _firestore.collection('orders').doc(orderId);
         final orderDoc = await transaction.get(orderRef);
 
-        if (!orderDoc.exists) throw Exception('Order not found');
+        if (!orderDoc.exists) throw Exception('Pedido no encontrado');
 
         final currentData = orderDoc.data()!;
         final orderProviderId = currentData['supplier_id'] ?? currentData['providerId'];
         if (orderProviderId != providerId) {
-          throw Exception('Unauthorized: Order does not belong to this provider');
+          throw Exception('No autorizado: el pedido no pertenece a este proveedor');
         }
 
         final currentStatusStr = currentData['status'] as String? ?? 'received';
@@ -89,7 +86,7 @@ class OrderRepository {
 
         if (!_isValidTransition(currentStatus, newStatus)) {
           throw Exception(
-            'Invalid status transition: ${_statusToString(currentStatus)} -> ${_statusToString(newStatus)}',
+            'Transición de estado no válida: ${_statusToString(currentStatus)} -> ${_statusToString(newStatus)}',
           );
         }
 
@@ -108,16 +105,16 @@ class OrderRepository {
         });
 
         Logger.info(
-          'Order status updated: $orderId -> ${_statusToString(currentStatus)} -> ${_statusToString(newStatus)}',
+          'Estado del pedido actualizado: $orderId -> ${_statusToString(currentStatus)} -> ${_statusToString(newStatus)}',
         );
       });
     } catch (e, stackTrace) {
-      Logger.error('Error updating order status', e, stackTrace);
+      Logger.error('Error al actualizar estado del pedido', e, stackTrace);
       rethrow;
     }
   }
 
-  /// Valid transitions: received→preparing→shipped→delivered (no skip, no backward)
+  /// Transiciones válidas: sin saltos ni retrocesos
   bool _isValidTransition(
     models.OrderStatus current,
     models.OrderStatus next,
@@ -140,7 +137,7 @@ class OrderRepository {
     }
   }
 
-  /// Only four statuses: Pending, In Preparation, Ready for Dispatch, Delivered
+  /// Solo cuatro estados: Pendiente, En preparación, Listo para despacho, Entregado
   models.OrderStatus _parseStatus(String? status) {
     if (status == null) return models.OrderStatus.received;
     final s = status.toLowerCase().replaceAll(' ', '');
@@ -158,8 +155,8 @@ class OrderRepository {
     }
   }
 
-  /// Firestore status: Pending, In Preparation, Ready for Dispatch, Delivered only
-  String _statusToFirestore(models.OrderStatus status) {
+  /// Valores de estado en Firestore (inglés para compatibilidad con dashboard)
+  static String _statusToFirestore(models.OrderStatus status) {
     switch (status) {
       case models.OrderStatus.received:
         return 'Pending';

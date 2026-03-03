@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/providers/auth_providers.dart';
 
-/// Login page for supplier authentication
+/// Página de inicio de sesión para proveedores
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
@@ -40,13 +40,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             _passwordController.text,
           );
 
-      // Check if login was successful
       final authState = ref.read(authControllerProvider);
       if (authState.isAuthenticated && mounted) {
         context.go('/dashboard');
       }
     } catch (e) {
-      // Error is handled by AuthController and displayed via state
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -82,15 +80,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Logo/Icon
                   Icon(
                     Icons.store,
                     size: 80,
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: 32),
-
-                  // Title
                   Text(
                     'Panel de Proveedor',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
@@ -114,7 +109,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
-                      labelText: 'Email',
+                      labelText: 'Correo electrónico',
                       prefixIcon: Icon(Icons.email_outlined),
                       border: OutlineInputBorder(),
                     ),

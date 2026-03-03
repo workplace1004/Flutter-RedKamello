@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Only four statuses: Pending, In Preparation, Ready for Dispatch, Delivered
+/// Solo cuatro estados: Pendiente, En preparación, Listo para despacho, Entregado
 enum EstadoPedido {
   pendiente,
   enPreparacion,
@@ -9,7 +9,7 @@ enum EstadoPedido {
 }
 
 extension ExtensionEstadoPedido on EstadoPedido {
-  /// Display labels: Pendiente, En Preparación, Listo para Despacho, Entregado.
+  /// Etiquetas para mostrar en la UI
   String get nombreMostrado {
     switch (this) {
       case EstadoPedido.pendiente:
@@ -23,7 +23,7 @@ extension ExtensionEstadoPedido on EstadoPedido {
     }
   }
 
-  /// Next status in the workflow, or null if already final (entregado).
+  /// Siguiente estado en el flujo, o null si ya está en estado final (entregado)
   EstadoPedido? get nextEstado {
     switch (this) {
       case EstadoPedido.pendiente:
@@ -37,7 +37,7 @@ extension ExtensionEstadoPedido on EstadoPedido {
     }
   }
 
-  /// Firestore status string (dashboard schema): Pending, In Preparation, Ready for Dispatch, Delivered
+  /// Valor del estado en Firestore (compatibilidad con dashboard)
   String get toFirestoreStatus {
     switch (this) {
       case EstadoPedido.pendiente:
@@ -111,8 +111,7 @@ class Pedido {
 
   factory Pedido.desdeFirestore(DocumentSnapshot documento) {
     final datos = documento.data() as Map<String, dynamic>? ?? {};
-    // Support both schemas: dashboard (supplier_id, customer_name, created_at, amount)
-    // and legacy (providerId, customerName, createdAt, total)
+    // Soporta esquema dashboard y legacy
     final createdAt = datos['created_at'] as Timestamp? ?? datos['createdAt'] as Timestamp?;
     final updatedAt = datos['updated_at'] as Timestamp? ?? datos['updatedAt'] as Timestamp?;
     return Pedido(
@@ -137,7 +136,7 @@ class Pedido {
     );
   }
 
-  /// Only four statuses: Pending, In Preparation, Ready for Dispatch, Delivered
+  /// Solo cuatro estados
   static EstadoPedido _mapStatusToEstado(String? status) {
     if (status == null) return EstadoPedido.pendiente;
     final s = status.toLowerCase().replaceAll(' ', '');

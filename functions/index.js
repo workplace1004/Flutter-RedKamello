@@ -7,6 +7,37 @@ const https = require('https');
 admin.initializeApp();
 
 /**
+ * Callable: createProviderUser
+ * Creates a Firebase Auth user for a new provider (email + password '123123').
+ * Called by super admin when registering a provider so the current user is not replaced.
+ * Caller must be authenticated.
+ */
+exports.createProviderUser = onCall(async (request) => {
+  if (!request.auth) {
+    throw new Error('No autorizado');
+  }
+  const email = request.data?.email;
+  if (!email || typeof email !== 'string' || !email.trim()) {
+    throw new Error('Email requerido');
+  }
+  const normalizedEmail = email.trim().toLowerCase();
+  const defaultPassword = '123123';
+  try {
+    await admin.auth().createUser({
+      email: normalizedEmail,
+      password: defaultPassword,
+      emailVerified: false,
+    });
+    return { created: true };
+  } catch (err) {
+    if (err.code === 'auth/email-already-exists') {
+      return { created: false, reason: 'email-already-exists' };
+    }
+    throw err;
+  }
+});
+
+/**
  * Callable: getDashboardSummary
  * Used by Kamello Dashboard (Next.js). Returns totals and recent orders.
  * CORS is handled automatically for callable functions.

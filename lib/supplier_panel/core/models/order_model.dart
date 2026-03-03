@@ -1,14 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Order status enum — only four: Pending, In Preparation, Ready for Dispatch, Delivered
+/// Estados del pedido: solo cuatro (Pendiente, En preparación, Listo para despacho, Entregado)
 enum OrderStatus {
-  received,   // Pending
-  preparing,  // In Preparation
-  shipped,    // Ready for Dispatch
-  delivered,
+  received,   // Pendiente
+  preparing,  // En preparación
+  shipped,    // Listo para despacho
+  delivered,  // Entregado
 }
 
-/// Order model
+/// Modelo de pedido
 class Order {
   final String id;
   final String providerId;
@@ -28,9 +28,8 @@ class Order {
     required this.createdAt,
   });
 
-  /// Create Order from Firestore document
-  /// Supports both dashboard schema (supplier_id, customer_name, amount, created_at)
-  /// and legacy schema (providerId, customerName, total, createdAt)
+  /// Crea Order desde documento Firestore
+  /// Soporta esquema dashboard (supplier_id, customer_name, amount, created_at) y legacy
   factory Order.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
     return Order(
@@ -44,7 +43,7 @@ class Order {
     );
   }
 
-  /// Only four statuses: Pending, In Preparation, Ready for Dispatch, Delivered
+  /// Solo cuatro estados
   static OrderStatus _parseStatus(String? status) {
     if (status == null) return OrderStatus.received;
     final s = status.toLowerCase().replaceAll(' ', '');
@@ -62,7 +61,7 @@ class Order {
     }
   }
 
-  /// Convert Order to Map
+  /// Convierte Order a Map
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -75,7 +74,7 @@ class Order {
     };
   }
 
-  /// Convert OrderStatus to Firestore string (dashboard schema)
+  /// Convierte OrderStatus a string para Firestore (compatibilidad dashboard)
   static String statusToString(OrderStatus status) {
     switch (status) {
       case OrderStatus.received:
@@ -89,21 +88,21 @@ class Order {
     }
   }
 
-  /// Get status display name
+  /// Nombre del estado para mostrar en la UI (español)
   String get statusDisplayName {
     switch (status) {
       case OrderStatus.received:
-        return 'Pending';
+        return 'Pendiente';
       case OrderStatus.preparing:
-        return 'In Preparation';
+        return 'En preparación';
       case OrderStatus.shipped:
-        return 'Ready for Dispatch';
+        return 'Listo para despacho';
       case OrderStatus.delivered:
-        return 'Delivered';
+        return 'Entregado';
     }
   }
 
-  /// Get status priority for sorting (1 = first in list)
+  /// Prioridad del estado para ordenar (1 = primero en la lista)
   int get statusPriority {
     switch (status) {
       case OrderStatus.received:

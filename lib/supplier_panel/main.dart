@@ -7,33 +7,29 @@ import 'core/routing/app_router.dart';
 import 'core/utils/logger.dart';
 import 'core/services/notification_service.dart';
 
-/// Background message handler
+/// Manejador de mensajes en segundo plano
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
   NotificationService.backgroundMessageHandler(message);
 }
 
-/// Main entry point for Supplier Panel application
+/// Punto de entrada de la aplicación Panel de Proveedor
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-    Logger.info('Firebase initialized successfully');
+    Logger.info('Firebase inicializado correctamente');
   } catch (e, stackTrace) {
-    Logger.error('Error initializing Firebase', e, stackTrace);
-    // Don't continue if Firebase fails to initialize
+    Logger.error('Error al inicializar Firebase', e, stackTrace);
     rethrow;
   }
 
-  // Initialize Firebase Messaging background handler
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-  // Initialize Notification Service
   final notificationService = NotificationService();
   await notificationService.initialize();
 
@@ -52,7 +48,7 @@ class SupplierPanelApp extends ConsumerWidget {
     final router = createAppRouter(ref);
 
     return MaterialApp.router(
-      title: 'Supplier Panel',
+      title: 'Panel de Proveedor',
       debugShowCheckedModeBanner: false,
       routerConfig: router,
       theme: ThemeData(

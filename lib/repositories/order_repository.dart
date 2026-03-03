@@ -1,28 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/order_model.dart';
 
-/// Repository for managing orders in Firestore
+/// Repositorio para gestionar pedidos en Firestore
 class OrderRepository {
   final FirebaseFirestore _firestore;
 
   OrderRepository({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
-  /// Watches all active orders with optional filters
-  /// 
-  /// Filters:
-  /// - providerId: Filter by specific provider
-  /// - zone: Filter by delivery zone
-  /// - status: Filter by order status
-  /// 
-  /// Returns a stream of orders ordered by creation date (newest first).
-  /// Supports both schemas: created_at (dashboard) and createdAt (legacy).
+  /// Observa todos los pedidos activos con filtros opcionales (proveedor, zona, estado)
+  /// Ordenados por fecha de creación (más recientes primero)
   Stream<List<Pedido>> watchAllOrders({
     String? providerId,
     String? zone,
     EstadoPedido? status,
   }) {
-    // Prefer dashboard schema: order by created_at
     Query query = _firestore.collection('orders');
 
     if (providerId != null && providerId.isNotEmpty) {
@@ -48,7 +40,7 @@ class OrderRepository {
     });
   }
 
-  /// Gets all unique provider/supplier IDs from orders (providerId or supplier_id)
+  /// Obtiene todos los ID de proveedor únicos de los pedidos
   Future<List<String>> getProviderIds() async {
     try {
       final snapshot = await _firestore.collection('orders').get();
@@ -65,11 +57,11 @@ class OrderRepository {
 
       return providerIds.toList();
     } catch (e) {
-      throw Exception('Failed to get provider IDs: $e');
+      throw Exception('Error al obtener ID de proveedores: $e');
     }
   }
 
-  /// Gets all unique delivery zones from orders
+  /// Obtiene todas las zonas de entrega únicas de los pedidos
   Future<List<String>> getDeliveryZones() async {
     try {
       final snapshot = await _firestore.collection('orders').get();
@@ -86,11 +78,11 @@ class OrderRepository {
       
       return zones.toList()..sort();
     } catch (e) {
-      throw Exception('Failed to get delivery zones: $e');
+      throw Exception('Error al obtener zonas de entrega: $e');
     }
   }
 
-  /// Gets provider/supplier names for given IDs (from providers and suppliers collections)
+  /// Obtiene los nombres de proveedores para los ID dados (colecciones providers y suppliers)
   Future<Map<String, String>> getProviderNames(List<String> providerIds) async {
     try {
       if (providerIds.isEmpty) return {};
@@ -119,11 +111,11 @@ class OrderRepository {
 
       return names;
     } catch (e) {
-      throw Exception('Failed to get provider names: $e');
+      throw Exception('Error al obtener nombres de proveedores: $e');
     }
   }
 
-  /// Updates order status in Firestore (dashboard schema: status + updated_at).
+  /// Actualiza el estado del pedido en Firestore
   Future<void> updateOrderStatus(String orderId, String status) async {
     await _firestore.collection('orders').doc(orderId).update({
       'status': status,
@@ -131,7 +123,7 @@ class OrderRepository {
     });
   }
 
-  /// Maps EstadoPedido enum to possible Firestore status values
+  /// Mapea EstadoPedido a los valores posibles en Firestore
   List<String> _getStatusValues(EstadoPedido status) {
     switch (status) {
       case EstadoPedido.pendiente:

@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import '../models/order_model.dart';
 import '../repositories/order_repository.dart';
 
-/// Expandable order card where only the left area toggles expand; status chip opens confirm modal.
+/// Tarjeta de pedido expandible: solo el área izquierda expande; el chip de estado abre el modal de confirmación.
 class _OrderCard extends StatefulWidget {
   const _OrderCard({
     required this.order,
@@ -197,7 +197,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error loading filters: $e')),
+          SnackBar(content: Text('Error al cargar filtros: $e')),
         );
       }
     }
@@ -334,7 +334,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
                 }
 
                 final allOrders = snapshot.data!;
-                // Filter orders by search query
+                // Filtrar pedidos por texto de búsqueda
                 final orders = allOrders.where((order) {
                   if (_searchQuery.isEmpty) return true;
                   final query = _searchQuery.toLowerCase();
@@ -345,7 +345,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
                       (order.zonaEntrega?.toLowerCase().contains(query) ?? false);
                 }).toList();
 
-                // Check if filtered orders are empty
+                // Comprobar si no hay pedidos con los filtros
                 if (orders.isEmpty && _searchQuery.isNotEmpty) {
                   return _buildRefreshableScroll(
                     onRefresh: _loadFilterOptions,
@@ -374,7 +374,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
                 return RefreshIndicator(
                   onRefresh: _loadFilterOptions,
                   child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), // Extra bottom padding for navigation bar
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), // Espacio inferior para barra de navegación
                     itemCount: orders.length,
                     itemBuilder: (context, index) {
                       final order = orders[index];
@@ -479,7 +479,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Provider filter
+              // Filtro por proveedor
               DropdownButtonFormField<String>(
                 decoration: const InputDecoration(
                   labelText: 'Proveedor',
@@ -501,7 +501,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
                 },
               ),
               const SizedBox(height: 16),
-              // Zone filter
+              // Filtro por zona
               DropdownButtonFormField<String>(
                 decoration: const InputDecoration(
                   labelText: 'Zona de Entrega',
@@ -523,7 +523,7 @@ class _AllOrdersScreenState extends State<AllOrdersScreen> {
                 },
               ),
               const SizedBox(height: 16),
-              // Status filter
+              // Filtro por estado
               DropdownButtonFormField<EstadoPedido>(
                 decoration: const InputDecoration(
                   labelText: 'Estado',

@@ -97,7 +97,7 @@ class _GeneralLoginScreenState extends State<GeneralLoginScreen> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
-                      labelText: 'Email',
+                      labelText: 'Correo electrónico',
                       prefixIcon: Icon(Icons.email),
                       border: OutlineInputBorder(),
                     ),
